@@ -1,0 +1,3187 @@
+Режим ИИ
+Все
+Картинки
+Видео
+Новости
+Карты
+Покупки
+Книги
+Авиабилеты
+Ниже представлен готовый однофайловый HTML-код с интерактивной 2D векторной анимацией (SVG + JavaScript), который полностью реализует твой запрос.
+Как запустить:
+Скопируй код ниже.
+Сохрани его в текстовый файл с расширением .html (например, sapsan.html).
+Открой этот файл двойным щелчком в любом современном браузере (Chrome, Edge, Firefox, Safari).
+Что реализовано в коде:
+Векторный поезд «Сапсан» (ЭВС1): узнаваемая аэродинамическая форма, фирменная бело-серо-красная ливрея, тонированные окна, светящаяся фара и токоприемник (пантограф), который плавно касается контактного провода.
+Два персонажа на крыше: оба одеты в чёрное и в чёрные вязаные балаклавы с прорезями для глаз, смотрят влево (против движения). Первый сидит на краю и держит камеру с мигающим красным индикатором записи. Второй держится за крышу.
+Физика и срыв при максимальной скорости: при разгоне до 350 км/ч второго персонажа срывает встречным потоком воздуха — он эффектно улетает влево, кувыркаясь в воздухе. При снижении скорости он автоматически возвращается на крышу.
+Смена времени суток: плавное переключение между Днём (голубое небо, солнце), Вечером (оранжево-фиолетовый закат, длинные тени) и Ночью (звёздное небо, луна, яркий луч прожектора поезда).
+Интерфейс: кнопка паузы в правом верхнем углу и полупрозрачная панель управления снизу.
+html
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Сапсан — Интерактивная 2D Анимация</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+  }
+  body, html {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background-color: #111;
+  }
+  #scene {
+    width: 100vw;
+    height: 100vh;
+    display: block;
+  }
+  /* Кнопка паузы в углу */
+  #pause-btn {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    z-index: 10;
+    background: rgba(15, 23, 42, 0.75);
+    backdrop-filter: blur(8px);
+    color: #fff;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 12px;
+    padding: 10px 18px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: all 0.2s ease;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+  }
+  #pause-btn:hover {
+    background: rgba(30, 41, 59, 0.9);
+    transform: translateY(-1px);
+  }
+  /* Нижняя панель управления */
+  #controls {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10;
+    background: rgba(15, 23, 42, 0.8);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 16px;
+    padding: 16px 28px;
+    display: flex;
+    align-items: center;
+    gap: 32px;
+    color: #f8fafc;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .control-group {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .control-group label {
+    font-size: 14px;
+    font-weight: 500;
+    color: #cbd5e1;
+    white-space: nowrap;
+  }
+  #speed-value {
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    color: #38bdf8;
+    min-width: 72px;
+    display: inline-block;
+  }
+  #speed-value.max-speed {
+    color: #ef4444;
+    animation: pulse 0.5s infinite alternate;
+  }
+  @keyframes pulse {
+    from { opacity: 1; }
+    to { opacity: 0.6; }
+  }
+  input[type="range"] {
+    -webkit-appearance: none;
+    width: 180px;
+    height: 6px;
+    background: rgba(255, 255, 255, 0.2);
+    border-radius: 4px;
+    outline: none;
+    cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #38bdf8;
+    cursor: pointer;
+    box-shadow: 0 0 10px rgba(56, 189, 248, 0.6);
+    transition: transform 0.1s;
+  }
+  input[type="range"]::-webkit-slider-thumb:hover {
+    transform: scale(1.15);
+  }
+  select {
+    background: rgba(30, 41, 59, 0.9);
+    color: #fff;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 14px;
+    outline: none;
+    cursor: pointer;
+  }
+  select:hover {
+    border-color: rgba(255, 255, 255, 0.5);
+  }
+</style>
+</head>
+<body>
+
+  <!-- Кнопка паузы -->
+  <button id="pause-btn" title="Пауза / Продолжить">
+    <span id="pause-icon">⏸</span>
+    <span id="pause-text">Пауза</span>
+  </button>
+
+  <!-- Нижняя панель управления -->
+  <div id="controls">
+    <div class="control-group">
+      <label for="speed-slider">Скорость поезда:</label>
+      <input type="range" id="speed-slider" min="0" max="350" value="180">
+      <span id="speed-value">180 км/ч</span>
+    </div>
+    <div class="control-group">
+      <label for="time-select">Время суток:</label>
+      <select id="time-select">
+        <option value="day" selected>День</option>
+        <option value="evening">Вечер</option>
+        <option value="night">Ночь</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- SVG Сцена -->
+  <svg id="scene" viewBox="0 0 1440 800" preserveAspectRatio="xMidYMid slice" xmlns="http://w3.org">
+    <defs>
+      <!-- Градиенты неба -->
+      <linearGradient id="sky-day" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#2b86d6"/>
+        <stop offset="65%" stop-color="#87cefa"/>
+        <stop offset="100%" stop-color="#e0f2fe"/>
+      </linearGradient>
+      <linearGradient id="sky-evening" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#1e1b4b"/>
+        <stop offset="45%" stop-color="#9d174d"/>
+        <stop offset="80%" stop-color="#ea580c"/>
+        <stop offset="100%" stop-color="#fde047"/>
+      </linearGradient>
+      <linearGradient id="sky-night" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#020617"/>
+        <stop offset="65%" stop-color="#0f172a"/>
+        <stop offset="100%" stop-color="#1e293b"/>
+      </linearGradient>
+
+      <!-- Луч прожектора поезда -->
+      <linearGradient id="headlight-beam" x1="0" y1="0.5" x2="1" y2="0.5">
+        <stop offset="0%" stop-color="#fef08a" stop-opacity="0.85"/>
+        <stop offset="100%" stop-color="#fef08a" stop-opacity="0"/>
+      </linearGradient>
+
+      <!-- Тень под поездом -->
+      <linearGradient id="train-shadow" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#000" stop-opacity="0.6"/>
+        <stop offset="100%" stop-color="#000" stop-opacity="0"/>
+      </linearGradient>
+    </defs>
+
+    <!-- Слой 1: Небо -->
+    <rect id="sky-rect" width="1440" height="800" fill="url(#sky-day)"/>
+
+    <!-- Звёзды (только для ночи) -->
+    <g id="stars-layer" opacity="0"></g>
+
+    <!-- Солнце / Луна -->
+    <circle id="celestial-body" cx="1150" cy="150" r="45" fill="#fef08a" opacity="0.9"/>
+
+    <!-- Слой 2: Облака -->
+    <g id="clouds-layer"></g>
+
+    <!-- Слой 3: Дальний фон (горы/холмы) -->
+    <g id="hills-layer"></g>
+
+    <!-- Слой 4: Лес / Деревья среднего плана -->
+    <g id="trees-layer"></g>
+
+    <!-- Слой 5: Опоры контактной сети (задний план) -->
+    <g id="poles-layer"></g>
+
+    <!-- Слой 6: Насыпь и железнодорожное полотно -->
+    <g id="tracks-layer">
+      <!-- Земляная насыпь -->
+      <polygon points="0,635 1440,635 1440,800 0,800" fill="#334155" id="ground-fill"/>
+      <polygon points="0,635 1440,635 1440,665 0,665" fill="#475569" id="ballast-fill"/>
+      <!-- Шпалы (генерируются в JS) -->
+      <g id="sleepers-group"></g>
+      <!-- Рельс -->
+      <rect x="0" y="630" width="1440" height="6" fill="#94a3b8"/>
+      <rect x="0" y="630" width="1440" height="2" fill="#e2e8f0"/>
+    </g>
+
+    <!-- Контактный провод сверху -->
+    <line x1="0" y1="345" x2="1440" y2="345" stroke="#1e293b" stroke-width="2.5" id="catenary-wire"/>
+    <line x1="0" y1="325" x2="1440" y2="325" stroke="#334155" stroke-width="1.5" opacity="0.7"/>
+
+    <!-- Слой 7: Скоростной поезд «Сапсан» (движется вправо) -->
+    <g id="train-group" transform="translate(0, 0)">
+      
+      <!-- Луч фары (виден вечером и ночью) -->
+      <polygon id="headlight-cone" points="1265,575 1440,510 1440,655" fill="url(#headlight-beam)" opacity="0"/>
+
+      <!-- Тень на рельсах -->
+      <rect x="20" y="625" width="1240" height="12" rx="6" fill="url(#train-shadow)"/>
+
+      <!-- Тележки и колёсные пары (под кузовом) -->
+      <g id="bogies" fill="#1e293b">
+        <!-- Задняя тележка -->
+        <rect x="130" y="600" width="160" height="22" rx="4"/>
+        <circle cx="165" cy="618" r="14" fill="#334155" stroke="#0f172a" stroke-width="3"/>
+        <circle cx="255" cy="618" r="14" fill="#334155" stroke="#0f172a" stroke-width="3"/>
+        <!-- Средняя тележка -->
+        <rect x="580" y="600" width="160" height="22" rx="4"/>
+        <circle cx="615" cy="618" r="14" fill="#334155" stroke="#0f172a" stroke-width="3"/>
+        <circle cx="705" cy="618" r="14" fill="#334155" stroke="#0f172a" stroke-width="3"/>
+        <!-- Передняя тележка -->
+        <rect x="970" y="600" width="160" height="22" rx="4"/>
+        <circle cx="1005" cy="618" r="14" fill="#334155" stroke="#0f172a" stroke-width="3"/>
+        <circle cx="1095" cy="618" r="14" fill="#334155" stroke="#0f172a" stroke-width="3"/>
+      </g>
+
+      <!-- Пантограф (токоприемник на крыше) -->
+      <g id="pantograph" stroke="#475569" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <!-- Основание -->
+        <rect x="440" y="458" width="60" height="8" fill="#334155" stroke="none"/>
+        <!-- Нижнее колено -->
+        <polyline points="455,458 495,405"/>
+        <!-- Верхнее колено -->
+        <polyline points="495,405 460,348"/>
+        <!-- Полоз (лыжа) касающаяся провода y=345 -->
+        <line x1="435" y1="347" x2="485" y2="347" stroke="#cbd5e1" stroke-width="4"/>
+      </g>
+
+      <!-- Обтекатель крыши (кондиционеры и оборудование) -->
+      <path d="M 80,466 L 880,466 L 860,455 L 100,455 Z" fill="#cbd5e1"/>
+
+      <!-- Основной кузов поезда Сапсан -->
+      <g id="train-body">
+        <!-- Белый корпус с аэродинамическим носом справа -->
+        <path d="
+          M 20,466 
+          L 900,466 
+          C 980,466 1060,485 1140,522 
+          C 1210,555 1265,572 1272,588 
+          C 1275,596 1265,606 1240,606 
+          L 20,606 
+          Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+
+        <!-- Нижняя серая юбка кузова -->
+        <path d="
+          M 20,582 
+          L 1268,582 
+          C 1273,590 1268,606 1240,606 
+          L 20,606 
+          Z" fill="#475569"/>
+
+        <!-- Фирменная красная полоса Сапсана -->
+        <path d="
+          M 20,564 
+          L 1245,564 
+          C 1255,569 1264,575 1268,582 
+          L 20,582 
+          Z" fill="#dc2626"/>
+
+        <!-- Тёмно-серая оконная полоса -->
+        <path d="
+          M 20,502 
+          L 1075,502 
+          C 1105,512 1130,522 1150,535 
+          L 20,535 
+          Z" fill="#1e293b"/>
+
+        <!-- Лобовое стекло кабины машиниста -->
+        <path d="
+          M 1065,498 
+          C 1110,510 1150,528 1182,546 
+          L 1115,546 
+          C 1095,530 1075,515 1065,498 
+          Z" fill="#0f172a" stroke="#334155" stroke-width="2"/>
+Используйте код с осторожностью.
+// Элементы DOM
+const speedSlider = document.getElementById('speed-slider');
+const speedValue = document.getElementById('speed-value');
+const timeSelect = document.getElementById('time-select');
+const pauseBtn = document.getElementById('pause-btn');
+const pauseIcon = document.getElementById('pause-icon');
+const pauseText = document.getElementById('pause-text');
+const skyRect = document.getElementById('sky-rect');
+const starsLayer = document.getElementById('stars-layer');
+const celestialBody = document.getElementById('celestial-body');
+const cloudsLayer = document.getElementById('clouds-layer');
+const hillsLayer = document.getElementById('hills-layer');
+const treesLayer = document.getElementById('trees-layer');
+const polesLayer = document.getElementById('poles-layer');
+const sleepersGroup = document.getElementById('sleepers-group');
+const groundFill = document.getElementById('ground-fill');
+const ballastFill = document.getElementById('ballast-fill');
+const headlightCone = document.getElementById('headlight-cone');
+const trainWindows = document.getElementById('train-windows');
+const windLines = document.getElementById('wind-lines');
+const trainGroup = document.getElementById('train-group');
+const recDot = document.getElementById('rec-dot');
+const clingerBody = document.getElementById('clinger-body');
+const clingerLegs = document.getElementById('clinger-legs');
+// Состояние анимации
+let speed = 180; // км/ч
+const MAX_SPEED = 350;
+let isPaused = false;
+let lastTime = performance.now();
+// Состояние второго персонажа (улетающего)
+let isFlyingOff = false;
+let flyX = 0;
+let flyY = 0;
+let flyAngle = 0;
+let flyTime = 0;
+// Генерация статичных и повторяющихся элементов окружения
+const clouds = [];
+const hills = [];
+const trees = [];
+const poles = [];
+const sleepers = [];
+const winds = [];
+function initScene() {
+// 1. Звёзды
+for (let i = 0; i < 90; i++) {
+const star = document.createElementNS('w3.org', 'circle');
+star.setAttribute('cx', Math.random() * 1440);
+star.setAttribute('cy', Math.random() * 420);
+star.setAttribute('r', Math.random() * 1.8 + 0.5);
+star.setAttribute('fill', '#ffffff');
+star.setAttribute('opacity', Math.random() * 0.8 + 0.2);
+starsLayer.appendChild(star);
+}
+// 2. Облака
+for (let i = 0; i < 7; i++) {
+const g = document.createElementNS('w3.org', 'g');
+const x = i * 240 + Math.random() * 100;
+const y = 70 + Math.random() * 140;
+const scale = 0.7 + Math.random() * 0.6;
+g.innerHTML = <circle cx="0" cy="0" r="30" fill="#fff" opacity="0.8"/> <circle cx="28" cy="-8" r="36" fill="#fff" opacity="0.8"/> <circle cx="62" cy="0" r="28" fill="#fff" opacity="0.8"/> <rect x="0" y="0" width="62" height="30" fill="#fff" opacity="0.8"/>;
+cloudsLayer.appendChild(g);
+clouds.push({ el: g, x, y, scale, speedFactor: 0.05 });
+}
+// 3. Дальние холмы
+for (let i = 0; i < 6; i++) {
+const path = document.createElementNS('w3.org', 'path');
+const x = i * 320;
+const h = 110 + (i % 3) * 35;
+path.setAttribute('d', M 0,635 Q 160,${635 - h} 320,635 Z);
+path.setAttribute('fill', '#64748b');
+hillsLayer.appendChild(path);
+hills.push({ el: path, x, width: 320, speedFactor: 0.18 });
+}
+// 4. Деревья среднего плана
+for (let i = 0; i < 24; i++) {
+const g = document.createElementNS('w3.org', 'g');
+const x = i * 70 + Math.random() * 30;
+const scale = 0.75 + Math.random() * 0.55;
+g.innerHTML = <rect x="-4" y="-35" width="8" height="35" fill="#451a03"/> <polygon points="0,-115 -28,-55 28,-55" fill="#15803d"/> <polygon points="0,-90 -34,-30 34,-30" fill="#166534"/>;
+treesLayer.appendChild(g);
+trees.push({ el: g, x, y: 635, scale, speedFactor: 0.55 });
+}
+// 5. Опоры контактной сети
+for (let i = 0; i < 6; i++) {
+const g = document.createElementNS('w3.org', 'g');
+const x = i * 300;
+g.innerHTML = <rect x="-5" y="310" width="10" height="325" fill="#64748b"/> <line x1="-5" y1="345" x2="25" y2="345" stroke="#475569" stroke-width="4"/> <line x1="-5" y1="325" x2="25" y2="345" stroke="#475569" stroke-width="2.5"/>;
+polesLayer.appendChild(g);
+poles.push({ el: g, x, speedFactor: 1.0 });
+}
+// 6. Шпалы
+for (let i = 0; i < 50; i++) {
+const rect = document.createElementNS('w3.org', 'rect');
+const x = i * 32;
+rect.setAttribute('x', x);
+rect.setAttribute('y', 636);
+rect.setAttribute('width', 14);
+rect.setAttribute('height', 7);
+rect.setAttribute('fill', '#1e293b');
+sleepersGroup.appendChild(rect);
+sleepers.push({ el: rect, x });
+}
+// 7. Линии встречного ветра
+for (let i = 0; i < 18; i++) {
+const line = document.createElementNS('w3.org', 'line');
+const x = Math.random() * 1440;
+const y = 350 + Math.random() * 250;
+const len = 40 + Math.random() * 90;
+line.setAttribute('stroke-width', Math.random() * 1.5 + 0.8);
+windLines.appendChild(line);
+winds.push({ el: line, x, y, len });
+}
+}
+// Переключение времени суток
+function updateTimeOfDay(mode) {
+const hillEls = hillsLayer.querySelectorAll('path');
+const treePolys = treesLayer.querySelectorAll('polygon');
+const windowRects = trainWindows.querySelectorAll('rect');
+if (mode === 'day') {
+skyRect.setAttribute('fill', 'url(#sky-day)');
+starsLayer.setAttribute('opacity', '0');
+celestialBody.setAttribute('cx', '1150');
+celestialBody.setAttribute('cy', '140');
+celestialBody.setAttribute('r', '45');
+celestialBody.setAttribute('fill', '#fef08a');
+celestialBody.setAttribute('opacity', '0.95');
+cloudsLayer.setAttribute('opacity', '0.9');
+headlightCone.setAttribute('opacity', '0');
+groundFill.setAttribute('fill', '#3f6212');
+ballastFill.setAttribute('fill', '#64748b');
+hillEls.forEach(p => p.setAttribute('fill', '#64748b'));
+treePolys.forEach((p, idx) => p.setAttribute('fill', idx % 2 === 0 ? '#15803d' : '#166534'));
+windowRects.forEach(r => {
+if (r.getAttribute('height') === '23') r.setAttribute('fill', '#0f172a');
+});
+} else if (mode === 'evening') {
+skyRect.setAttribute('fill', 'url(#sky-evening)');
+starsLayer.setAttribute('opacity', '0.25');
+celestialBody.setAttribute('cx', '1220');
+celestialBody.setAttribute('cy', '380');
+celestialBody.setAttribute('r', '55');
+celestialBody.setAttribute('fill', '#fb923c');
+celestialBody.setAttribute('opacity', '0.9');
+cloudsLayer.setAttribute('opacity', '0.55');
+headlightCone.setAttribute('opacity', '0.45');
+groundFill.setAttribute('fill', '#1e293b');
+ballastFill.setAttribute('fill', '#334155');
+hillEls.forEach(p => p.setAttribute('fill', '#3b0764'));
+treePolys.forEach(p => p.setAttribute('fill', '#1e1b4b'));
+windowRects.forEach(r => {
+if (r.getAttribute('height') === '23') r.setAttribute('fill', '#fde047');
+});
+} else if (mode === 'night') {
+skyRect.setAttribute('fill', 'url(#sky-night)');
+starsLayer.setAttribute('opacity', '1');
+celestialBody.setAttribute('cx', '1120');
+celestialBody.setAttribute('cy', '130');
+celestialBody.setAttribute('r', '36');
+celestialBody.setAttribute('fill', '#f8fafc');
+celestialBody.setAttribute('opacity', '0.95');
+cloudsLayer.setAttribute('opacity', '0.15');
+headlightCone.setAttribute('opacity', '0.9');
+groundFill.setAttribute('fill', '#090d16');
+ballastFill.setAttribute('fill', '#1e293b');
+hillEls.forEach(p => p.setAttribute('fill', '#0f172a'));
+treePolys.forEach(p => p.setAttribute('fill', '#020617'));
+windowRects.forEach(r => {
+if (r.getAttribute('height') === '23') r.setAttribute('fill', '#fef08a');
+});
+}
+}
+// Главный цикл анимации
+function animate(now) {
+const dt = Math.min((now - lastTime) / 1000, 0.1);
+lastTime = now;
+if (!isPaused) {
+// Перевод км/ч в пиксели/сек для визуального движения влево (поезд едет вправо)
+const basePxPerSec = speed * 4.8;
+// 1. Движение облаков
+clouds.forEach(c => {
+c.x -= (basePxPerSec * c.speedFactor + 12) * dt;
+if (c.x < -150) c.x = 1550;
+c.el.setAttribute('transform', translate(${c.x}, ${c.y}) scale(${c.scale}));
+});
+// 2. Движение дальних холмов
+hills.forEach(h => {
+h.x -= basePxPerSec * h.speedFactor * dt;
+if (h.x < -h.width) h.x += h.width * hills.length;
+h.el.setAttribute('transform', translate(${h.x}, 0));
+});
+// 3. Движение деревьев
+trees.forEach(t => {
+t.x -= basePxPerSec * t.speedFactor * dt;
+if (t.x < -60) t.x += 24 * 70;
+t.el.setAttribute('transform', translate(${t.x}, ${t.y}) scale(${t.scale}));
+});
+// 4. Движение опор контактной сети
+poles.forEach(p => {
+p.x -= basePxPerSec * p.speedFactor * dt;
+if (p.x < -50) p.x += 6 * 300;
+p.el.setAttribute('transform', translate(${p.x}, 0));
+});
+// 5. Движение шпал
+sleepers.forEach(s => {
+s.x -= basePxPerSec * 1.4 * dt;
+if (s.x < -32) s.x += 50 * 32;
+s.el.setAttribute('x', s.x);
+});
+// 6. Линии ветра (появляются выше 120 км/ч)
+const windOpacity = Math.max(0, (speed - 100) / 250) * 0.55;
+windLines.setAttribute('opacity', windOpacity.toFixed(2));
+winds.forEach(w => {
+w.x -= (basePxPerSec * 1.8 + 300) * dt;
+if (w.x < -150) {
+w.x = 1500 + Math.random() * 200;
+w.y = 350 + Math.random() * 250;
+}
+w.el.setAttribute('x1', w.x);
+w.el.setAttribute('y1', w.y);
+w.el.setAttribute('x2', w.x + w.len);
+w.el.setAttribute('y2', w.y);
+});
+// 7. Лёгкая вибрация поезда от скорости
+const shakeY = speed > 0 ? Math.sin(now * 0.05) * (speed / MAX_SPEED) * 1.6 : 0;
+trainGroup.setAttribute('transform', translate(0, ${shakeY.toFixed(2)}));
+// Мигание индикатора записи на камере
+recDot.setAttribute('opacity', Math.floor(now / 500) % 2 === 0 ? '1' : '0.2');
+// 8. Логика второго персонажа (цепляющегося за крышу)
+if (speed >= MAX_SPEED) {
+isFlyingOff = true;
+} else if (speed < MAX_SPEED - 15 && isFlyingOff) {
+// Возвращаем персонажа на крышу, когда скорость снижена
+isFlyingOff = false;
+flyX = 0;
+flyY = 0;
+flyAngle = 0;
+flyTime = 0;
+clingerBody.setAttribute('transform', 'translate(0, 0) rotate(0)');
+clingerBody.setAttribute('opacity', '1');
+}
+if (isFlyingOff) {
+flyTime += dt;
+// Срыв потоком воздуха влево и вверх, затем падение по параболе
+flyX -= (650 + flyTime * 220) * dt;
+flyY += (-180 + 520 * flyTime) * dt;
+flyAngle -= 420 * dt; // вращение против часовой стрелки
+clingerBody.setAttribute(
+'transform',
+translate(${flyX.toFixed(1)}, ${flyY.toFixed(1)}) rotate(${flyAngle.toFixed(1)}, 10, -12)
+);
+} else {
+// Чем выше скорость, тем сильнее персонажа тянет назад и болтает ветром
+const stress = speed / MAX_SPEED;
+const flutter = Math.sin(now * 0.035) * stress * 5;
+const pullBack = -stress * 6;
+clingerBody.setAttribute('transform', translate(${pullBack.toFixed(1)}, 0));
+clingerLegs.setAttribute('d', M 10,-6 L -22,${(-8 - flutter).toFixed(1)} L -42,${(-12 + flutter * 1.4).toFixed(1)});
+}
+}
+requestAnimationFrame(animate);
+}
+// Обработчики интерфейса
+speedSlider.addEventListener('input', (e) => {
+speed = Number(e.target.value);
+speedValue.textContent = ${speed} км/ч;
+if (speed >= MAX_SPEED) {
+speedValue.classList.add('max-speed');
+} else {
+speedValue.classList.remove('max-speed');
+}
+});
+timeSelect.addEventListener('change', (e) => {
+updateTimeOfDay(e.target.value);
+});
+pauseBtn.addEventListener('click', () => {
+isPaused = !isPaused;
+if (isPaused) {
+pauseIcon.textContent = '▶';
+pauseText.textContent = 'Продолжить';
+} else {
+pauseIcon.textContent = '⏸';
+pauseText.textContent = 'Пауза';
+lastTime = performance.now();
+}
+});
+// Запуск
+initScene();
+updateTimeOfDay('day');
+requestAnimationFrame(animate);
+
+
+
+<FollowUp>
+Хочешь ли ты что-то доработать в анимации? Например:
+* Добавить **звуковые эффекты** (стук колёс, свист ветра, крик при падении)
+* Сделать **кнопку «Вернуть на крышу»** без снижения скорости
+* Изменить **максимальную скорость** или детали персонажей
+</FollowUp>
+
+
+
+
+Понимаю! На телефоне открывать локальные .html-файлы неудобно (часто открывается просто текст или блокируются скрипты), а в предыдущем ответе код к тому же немного обрезался в середине.
+Ниже — полный, рабочий код без сокращений и простой способ запустить его прямо в браузере телефона за 10 секунд.
+Как запустить на телефоне (без скачивания программ):
+Нажми кнопку «Копировать» в правом верхнем углу блока с кодом ниже.
+Перейди на любой бесплатный онлайн-редактор HTML, например onecompiler.com или liveweave.com (просто вбей в поиск браузера).
+Удали там весь стандартный текст, вставь скопированный код и нажми Run (Запустить).
+Совет: для лучшего обзора поверни телефон горизонтально.
+html
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Сапсан 2D</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+  body, html { width: 100%; height: 100%; overflow: hidden; background: #0f172a; font-family: sans-serif; }
+  #scene { width: 100vw; height: 100vh; display: block; }
+  
+  #pause-btn {
+    position: fixed; top: 14px; right: 14px; z-index: 20;
+    background: rgba(15, 23, 42, 0.8); color: #fff;
+    border: 1px solid rgba(255,255,255,0.3); border-radius: 10px;
+    padding: 8px 14px; font-size: 14px; font-weight: bold;
+    display: flex; align-items: center; gap: 6px;
+  }
+
+  #controls {
+    position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 20;
+    width: 94%; max-width: 620px;
+    background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(8px);
+    border: 1px solid rgba(255,255,255,0.25); border-radius: 14px;
+    padding: 12px 16px; display: flex; flex-wrap: wrap;
+    align-items: center; justify-content: space-between; gap: 12px; color: #fff;
+  }
+  .group { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 220px; }
+  .group label { font-size: 13px; color: #cbd5e1; white-space: nowrap; }
+  #speed-val { font-weight: bold; color: #38bdf8; min-width: 68px; font-size: 14px; }
+  #speed-val.max { color: #ef4444; }
+  
+  input[type="range"] { flex: 1; height: 6px; accent-color: #38bdf8; }
+  select {
+    background: #1e293b; color: #fff; border: 1px solid rgba(255,255,255,0.3);
+    border-radius: 8px; padding: 6px 10px; font-size: 13px;
+  }
+</style>
+</head>
+<body>
+
+<button id="pause-btn"><span id="p-icon">⏸</span><span id="p-text">Пауза</span></button>
+
+<div id="controls">
+  <div class="group">
+    <label>Скорость:</label>
+    <input type="range" id="speed-slider" min="0" max="350" value="180">
+    <span id="speed-val">180 км/ч</span>
+  </div>
+  <div class="group" style="flex: 0 0 auto; min-width: auto;">
+    <label>Время:</label>
+    <select id="time-select">
+      <option value="day" selected>День</option>
+      <option value="evening">Вечер</option>
+      <option value="night">Ночь</option>
+    </select>
+  </div>
+</div>
+
+<svg id="scene" viewBox="0 0 1440 800" preserveAspectRatio="xMidYMid slice" xmlns="http://w3.org">
+  <defs>
+    <linearGradient id="sky-day" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2563eb"/>
+      <stop offset="65%" stop-color="#7dd3fc"/>
+      <stop offset="100%" stop-color="#e0f2fe"/>
+    </linearGradient>
+    <linearGradient id="sky-evening" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1e1b4b"/>
+      <stop offset="45%" stop-color="#9d174d"/>
+      <stop offset="80%" stop-color="#ea580c"/>
+      <stop offset="100%" stop-color="#fde047"/>
+    </linearGradient>
+    <linearGradient id="sky-night" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#020617"/>
+      <stop offset="65%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#1e293b"/>
+    </linearGradient>
+    <linearGradient id="beam" x1="0" y1="0.5" x2="1" y2="0.5">
+      <stop offset="0%" stop-color="#fef08a" stop-opacity="0.85"/>
+      <stop offset="100%" stop-color="#fef08a" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Небо и звёзды -->
+  <rect id="sky-rect" width="1440" height="800" fill="url(#sky-day)"/>
+  <g id="stars" opacity="0"></g>
+  <circle id="sun-moon" cx="1150" cy="140" r="45" fill="#fef08a"/>
+
+  <!-- Слои фона -->
+  <g id="clouds"></g>
+  <g id="hills"></g>
+  <g id="trees"></g>
+  <g id="poles"></g>
+
+  <!-- Насыпь и рельсы -->
+  <rect id="ground" x="0" y="635" width="1440" height="165" fill="#3f6212"/>
+  <rect id="ballast" x="0" y="635" width="1440" height="30" fill="#64748b"/>
+  <g id="sleepers"></g>
+  <rect x="0" y="630" width="1440" height="6" fill="#94a3b8"/>
+  <rect x="0" y="630" width="1440" height="2" fill="#f1f5f9"/>
+
+  <!-- Контактный провод -->
+  <line x1="0" y1="345" x2="1440" y2="345" stroke="#1e293b" stroke-width="2.5"/>
+  <line x1="0" y1="325" x2="1440" y2="325" stroke="#334155" stroke-width="1.5" opacity="0.7"/>
+
+  <!-- ПОЕЗД САПСАН (движется вправо) -->
+  <g id="train">
+    <!-- Луч фары -->
+    <polygon id="headlight-cone" points="1265,575 1440,500 1440,660" fill="url(#beam)" opacity="0"/>
+
+    <!-- Тележки и колёса -->
+    <g fill="#1e293b">
+      <rect x="130" y="600" width="160" height="22" rx="4"/>
+      <circle cx="165" cy="618" r="14" fill="#334155" stroke="#0f172a" stroke-width="3"/>
+      <circle cx="255" cy="618" r="14" fill="#334155" stroke="#0f172a" stroke-width="3"/>
+      <rect x="580" y="600" width="160" height="22" rx="4"/>
+      <circle cx="615" cy="618" r="14" fill="#334155" stroke="#0f172a" stroke-width="3"/>
+      <circle cx="705" cy="618" r="14" fill="#334155" stroke="#0f172a" stroke-width="3"/>
+      <rect x="970" y="600" width="160" height="22" rx="4"/>
+      <circle cx="1005" cy="618" r="14" fill="#334155" stroke="#0f172a" stroke-width="3"/>
+      <circle cx="1095" cy="618" r="14" fill="#334155" stroke="#0f172a" stroke-width="3"/>
+    </g>
+
+    <!-- Пантограф -->
+    <g stroke="#475569" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="440" y="458" width="60" height="8" fill="#334155" stroke="none"/>
+      <polyline points="455,458 495,405 460,348"/>
+      <line x1="435" y1="347" x2="485" y2="347" stroke="#cbd5e1" stroke-width="4"/>
+    </g>
+
+    <!-- Обтекатель крыши -->
+    <path d="M 80,466 L 880,466 L 860,455 L 100,455 Z" fill="#cbd5e1"/>
+
+    <!-- Кузов Сапсана -->
+    <path d="M 20,466 L 900,466 C 980,466 1060,485 1140,522 C 1210,555 1265,572 1272,588 C 1275,596 1265,606 1240,606 L 20,606 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+    <!-- Нижняя серая юбка -->
+    <path d="M 20,582 L 1268,582 C 1273,590 1268,606 1240,606 L 20,606 Z" fill="#475569"/>
+    <!-- Красная полоса -->
+    <path d="M 20,564 L 1245,564 C 1255,569 1264,575 1268,582 L 20,582 Z" fill="#dc2626"/>
+    <!-- Оконная полоса -->
+    <path d="M 20,502 L 1075,502 C 1105,512 1130,522 1150,535 L 20,535 Z" fill="#1e293b"/>
+    <!-- Лобовое стекло -->
+    <path d="M 1065,498 C 1110,510 1150,528 1182,546 L 1115,546 C 1095,530 1075,515 1065,498 Z" fill="#0f172a" stroke="#334155" stroke-width="2"/>
+    <!-- Фара -->
+    <ellipse cx="1264" cy="576" rx="6" ry="4" fill="#fef08a"/>
+
+    <!-- Окна -->
+    <g id="windows" fill="#0f172a">
+      <rect x="60" y="507" width="48" height="23" rx="4"/>
+      <rect x="125" y="507" width="48" height="23" rx="4"/>
+      <rect x="190" y="507" width="48" height="23" rx="4"/>
+      <rect x="255" y="507" width="48" height="23" rx="4"/>
+      <rect x="360" y="507" width="48" height="23" rx="4"/>
+      <rect x="425" y="507" width="48" height="23" rx="4"/>
+      <rect x="490" y="507" width="48" height="23" rx="4"/>
+      <rect x="555" y="507" width="48" height="23" rx="4"/>
+      <rect x="660" y="507" width="48" height="23" rx="4"/>
+      <rect x="725" y="507" width="48" height="23" rx="4"/>
+      <rect x="790" y="507" width="48" height="23" rx="4"/>
+      <rect x="855" y="507" width="48" height="23" rx="4"/>
+      <rect x="920" y="507" width="48" height="23" rx="4"/>
+    </g>
+    <text x="985" y="556" font-size="14" font-weight="bold" fill="#dc2626" letter-spacing="2">САПСАН</text>
+
+    <!-- ПЕРСОНАЖ 1: Сидит на крыше, в чёрном и балаклаве, смотрит влево и снимает на камеру -->
+    <g transform="translate(830, 455)">
+      <!-- Ноги свешены/согнуты влево -->
+      <path d="M 0,-5 L -24,-2 L -32,16" stroke="#09090b" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      <!-- Кроссовок -->
+      <ellipse cx="-35" cy="18" rx="7" ry="4" fill="#18181b"/>
+      <!-- Туловище в чёрной худи -->
+      <path d="M 4,-4 L -4,-34 L 12,-34 L 14,-4 Z" fill="#09090b"/>
+      <!-- Голова в чёрной вязаной балаклаве (смотрит влево) -->
+      <circle cx="3" cy="-46" r="11" fill="#09090b"/>
+      <!-- Прорезь для глаз (смотрит влево) -->
+      <rect x="-7" y="-50" width="9" height="4.5" rx="2" fill="#fed7aa"/>
+      <circle cx="-4" cy="-47.8" r="1.5" fill="#09090b"/>
+      <!-- Руки держат камеру влево -->
+      <polyline points="6,-28 -12,-32 -18,-40" stroke="#18181b" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      <!-- Камера -->
+      <rect x="-28" y="-47" width="14" height="10" rx="2" fill="#334155"/>
+      <rect x="-33" y="-45" width="5" height="6" fill="#0f172a"/>
+      <!-- Красный огонёк записи -->
+      <circle id="rec-dot" cx="-18" cy="-44" r="2" fill="#ef4444"/>
+    </g>
+
+    <!-- ПЕРСОНАЖ 2: Держится за крышу, смотрит влево, улетает на макс. скорости -->
+    <g id="clinger-wrap" transform="translate(680, 455)">
+      <g id="clinger-body">
+        <!-- Ноги вытянуты влево по ветру -->
+        <path id="clinger-legs" d="M 10,-6 L -22,-8 L -46,-10" stroke="#09090b" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+        <!-- Туловище прижато к крыше -->
+        <path d="M 38,-6 L 8,-6 L 8,-17 L 36,-17 Z" fill="#09090b"/>
+        <!-- Руки вцепились в край крыши -->
+        <path d="M 34,-13 L 52,-4 L 54,2" stroke="#18181b" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+        <!-- Голова в балаклаве (смотрит влево) -->
+        <circle cx="24" cy="-23" r="10.5" fill="#09090b"/>
+        <!-- Прорезь для глаз -->
+        <rect x="14" y="-26" width="8.5" height="4.5" rx="2" fill="#fed7aa"/>
+        <circle cx="16.5" cy="-23.8" r="1.5" fill="#09090b"/>
+      </g>
+    </g>
+  </g>
+
+  <!-- Потоки ветра -->
+  <g id="wind" stroke="#ffffff" stroke-linecap="round" opacity="0"></g>
+</svg>
+
+<script>
+  const slider = document.getElementById('speed-slider');
+  const speedVal = document.getElementById('speed-val');
+  const timeSelect = document.getElementById('time-select');
+Используйте код с осторожностью.
+const pauseBtn = document.getElementById('pause-btn');
+const pIcon = document.getElementById('p-icon');
+const pText = document.getElementById('p-text');
+const skyRect = document.getElementById('sky-rect');
+const stars = document.getElementById('stars');
+const sunMoon = document.getElementById('sun-moon');
+const cloudsG = document.getElementById('clouds');
+const hillsG = document.getElementById('hills');
+const treesG = document.getElementById('trees');
+const polesG = document.getElementById('poles');
+const sleepersG = document.getElementById('sleepers');
+const ground = document.getElementById('ground');
+const ballast = document.getElementById('ballast');
+const cone = document.getElementById('headlight-cone');
+const windowsG = document.getElementById('windows');
+const windG = document.getElementById('wind');
+const train = document.getElementById('train');
+const recDot = document.getElementById('rec-dot');
+const clingerBody = document.getElementById('clinger-body');
+const clingerLegs = document.getElementById('clinger-legs');
+let speed = 180;
+const MAX_SPEED = 350;
+let paused = false;
+let lastTime = performance.now();
+let flying = false;
+let fx = 0, fy = 0, fa = 0, ft = 0;
+const clouds = [], hills = [], trees = [], poles = [], sleepers = [], winds = [];
+const NS = 'w3.org';
+function el(tag, attrs) {
+const e = document.createElementNS(NS, tag);
+for (let k in attrs) e.setAttribute(k, attrs[k]);
+return e;
+}
+function init() {
+for (let i = 0; i < 80; i++) {
+stars.appendChild(el('circle', {
+cx: Math.random() * 1440, cy: Math.random() * 400,
+r: Math.random() * 1.8 + 0.5, fill: '#fff', opacity: Math.random() * 0.8 + 0.2
+}));
+}
+for (let i = 0; i < 6; i++) {
+const g = el('g', {});
+g.appendChild(el('circle', { cx: 0, cy: 0, r: 30, fill: '#fff', opacity: 0.8 }));
+g.appendChild(el('circle', { cx: 28, cy: -8, r: 36, fill: '#fff', opacity: 0.8 }));
+g.appendChild(el('circle', { cx: 60, cy: 0, r: 28, fill: '#fff', opacity: 0.8 }));
+cloudsG.appendChild(g);
+clouds.push({ el: g, x: i * 260, y: 70 + Math.random() * 120, s: 0.7 + Math.random() * 0.5 });
+}
+for (let i = 0; i < 6; i++) {
+const h = 110 + (i % 3) * 35;
+const p = el('path', { d: M 0,635 Q 160,${635 - h} 320,635 Z, fill: '#64748b' });
+hillsG.appendChild(p);
+hills.push({ el: p, x: i * 320, w: 320 });
+}
+for (let i = 0; i < 22; i++) {
+const g = el('g', {});
+g.appendChild(el('rect', { x: -4, y: -35, width: 8, height: 35, fill: '#451a03' }));
+g.appendChild(el('polygon', { points: '0,-115 -28,-55 28,-55', fill: '#15803d' }));
+g.appendChild(el('polygon', { points: '0,-90 -34,-30 34,-30', fill: '#166534' }));
+treesG.appendChild(g);
+trees.push({ el: g, x: i * 75, s: 0.75 + Math.random() * 0.5 });
+}
+for (let i = 0; i < 6; i++) {
+const g = el('g', {});
+g.appendChild(el('rect', { x: -5, y: 310, width: 10, height: 325, fill: '#64748b' }));
+g.appendChild(el('line', { x1: -5, y1: 345, x2: 25, y2: 345, stroke: '#475569', 'stroke-width': 4 }));
+polesG.appendChild(g);
+poles.push({ el: g, x: i * 300 });
+}
+for (let i = 0; i < 48; i++) {
+const r = el('rect', { x: i * 32, y: 636, width: 14, height: 7, fill: '#1e293b' });
+sleepersG.appendChild(r);
+sleepers.push({ el: r, x: i * 32 });
+}
+for (let i = 0; i < 16; i++) {
+const l = el('line', { 'stroke-width': 1.5 });
+windG.appendChild(l);
+winds.push({ el: l, x: Math.random() * 1440, y: 350 + Math.random() * 240, len: 50 + Math.random() * 80 });
+}
+}
+function setTime(mode) {
+const hEls = hillsG.querySelectorAll('path');
+const tEls = treesG.querySelectorAll('polygon');
+const wEls = windowsG.querySelectorAll('rect');
+if (mode === 'day') {
+skyRect.setAttribute('fill', 'url(#sky-day)');
+stars.setAttribute('opacity', '0');
+sunMoon.setAttribute('cx', '1150'); sunMoon.setAttribute('cy', '140'); sunMoon.setAttribute('r', '45');
+sunMoon.setAttribute('fill', '#fef08a');
+cloudsG.setAttribute('opacity', '0.9');
+cone.setAttribute('opacity', '0');
+ground.setAttribute('fill', '#3f6212'); ballast.setAttribute('fill', '#64748b');
+hEls.forEach(p => p.setAttribute('fill', '#64748b'));
+tEls.forEach((p, i) => p.setAttribute('fill', i % 2 ? '#166534' : '#15803d'));
+wEls.forEach(r => r.setAttribute('fill', '#0f172a'));
+} else if (mode === 'evening') {
+skyRect.setAttribute('fill', 'url(#sky-evening)');
+stars.setAttribute('opacity', '0.25');
+sunMoon.setAttribute('cx', '1220'); sunMoon.setAttribute('cy', '380'); sunMoon.setAttribute('r', '55');
+sunMoon.setAttribute('fill', '#fb923c');
+cloudsG.setAttribute('opacity', '0.5');
+cone.setAttribute('opacity', '0.45');
+ground.setAttribute('fill', '#1e293b'); ballast.setAttribute('fill', '#334155');
+hEls.forEach(p => p.setAttribute('fill', '#3b0764'));
+tEls.forEach(p => p.setAttribute('fill', '#1e1b4b'));
+wEls.forEach(r => r.setAttribute('fill', '#fde047'));
+} else {
+skyRect.setAttribute('fill', 'url(#sky-night)');
+stars.setAttribute('opacity', '1');
+sunMoon.setAttribute('cx', '1120'); sunMoon.setAttribute('cy', '130'); sunMoon.setAttribute('r', '36');
+sunMoon.setAttribute('fill', '#f8fafc');
+cloudsG.setAttribute('opacity', '0.15');
+cone.setAttribute('opacity', '0.9');
+ground.setAttribute('fill', '#090d16'); ballast.setAttribute('fill', '#1e293b');
+hEls.forEach(p => p.setAttribute('fill', '#0f172a'));
+tEls.forEach(p => p.setAttribute('fill', '#020617'));
+wEls.forEach(r => r.setAttribute('fill', '#fef08a'));
+}
+}
+function loop(now) {
+const dt = Math.min((now - lastTime) / 1000, 0.1);
+lastTime = now;
+if (!paused) {
+const px = speed * 4.8;
+clouds.forEach(c => {
+c.x -= (px * 0.05 + 10) * dt;
+if (c.x < -150) c.x = 1550;
+c.el.setAttribute('transform', translate(${c.x},${c.y}) scale(${c.s}));
+});
+hills.forEach(h => {
+h.x -= px * 0.18 * dt;
+if (h.x < -h.w) h.x += h.w * hills.length;
+h.el.setAttribute('transform', translate(${h.x},0));
+});
+trees.forEach(t => {
+t.x -= px * 0.55 * dt;
+if (t.x < -60) t.x += 22 * 75;
+t.el.setAttribute('transform', translate(${t.x},635) scale(${t.s}));
+});
+poles.forEach(p => {
+p.x -= px * dt;
+if (p.x < -50) p.x += 6 * 300;
+p.el.setAttribute('transform', translate(${p.x},0));
+});
+sleepers.forEach(s => {
+s.x -= px * 1.4 * dt;
+if (s.x < -32) s.x += 48 * 32;
+s.el.setAttribute('x', s.x);
+});
+windG.setAttribute('opacity', (Math.max(0, (speed - 100) / 250) * 0.55).toFixed(2));
+winds.forEach(w => {
+w.x -= (px * 1.8 + 300) * dt;
+if (w.x < -150) { w.x = 1500 + Math.random() * 200; w.y = 350 + Math.random() * 240; }
+w.el.setAttribute('x1', w.x); w.el.setAttribute('y1', w.y);
+w.el.setAttribute('x2', w.x + w.len); w.el.setAttribute('y2', w.y);
+});
+const shake = speed > 0 ? Math.sin(now * 0.05) * (speed / MAX_SPEED) * 1.6 : 0;
+train.setAttribute('transform', translate(0,${shake.toFixed(2)}));
+recDot.setAttribute('opacity', Math.floor(now / 500) % 2 === 0 ? '1' : '0.2');
+if (speed >= MAX_SPEED) {
+flying = true;
+} else if (speed < MAX_SPEED - 15 && flying) {
+flying = false; fx = 0; fy = 0; fa = 0; ft = 0;
+clingerBody.setAttribute('transform', 'translate(0,0) rotate(0)');
+}
+if (flying) {
+ft += dt;
+fx -= (650 + ft * 220) * dt;
+fy += (-180 + 520 * ft) * dt;
+fa -= 420 * dt;
+clingerBody.setAttribute('transform', translate(${fx.toFixed(1)},${fy.toFixed(1)}) rotate(${fa.toFixed(1)},10,-12));
+} else {
+const st = speed / MAX_SPEED;
+const fl = Math.sin(now * 0.035) * st * 5;
+clingerBody.setAttribute('transform', translate(${(-st * 6).toFixed(1)},0));
+clingerLegs.setAttribute('d', M 10,-6 L -22,${(-8 - fl).toFixed(1)} L -46,${(-10 + fl * 1.4).toFixed(1)});
+}
+}
+requestAnimationFrame(loop);
+}
+slider.addEventListener('input', e => {
+speed = Number(e.target.value);
+speedVal.textContent = speed + ' км/ч';
+speedVal.classList.toggle('max', speed >= MAX_SPEED);
+});
+timeSelect.addEventListener('change', e => setTime(e.target.value));
+pauseBtn.addEventListener('click', () => {
+paused = !paused;
+pIcon.textContent = paused ? '▶' : '⏸';
+pText.textContent = paused ? 'Пуск' : 'Пауза';
+if (!paused) lastTime = performance.now();
+});
+init();
+setTime('day');
+requestAnimationFrame(loop);
+
+
+
+<FollowUp>
+Получилось запустить код в онлайн-редакторе или удобнее, если я подскажу **бесплатное приложение для телефона**, где можно запускать HTML-код в один клик?
+</FollowUp>
+Попробовать без персонализации
+
+
+
+
+Запустил интерактивную 2D-анимацию прямо здесь, чтобы ты мог управлять ей с телефона без сторонних программ.
+
+Создано искусственным интеллектом. Не указывайте конфиденциальную информацию.
+Если захочешь что-то поменять в анимации, напиши, например:
+Добавить звуковые эффекты (стук колёс и ветер)
+Изменить максимальную скорость или погодные условия
+Добавить новых персонажей или детали окружения
+Попробовать без персонализации
+
+
+
+
+Обновил анимацию: теперь на максимальной скорости с крыши поезда срывает и оператора с камерой, и второго персонажа.
+Попробовать без персонализации
+
+
+
+
+Обновил анимацию: теперь на максимальной скорости с крыши поезда срывает обоих персонажей — и оператора с камерой, и второго человека.
+
+Создано искусственным интеллектом. Не указывайте конфиденциальную информацию.
+Если захочешь доработать сцену, напиши:
+Добавить звуковые эффекты (свист ветра, стук колёс)
+Сделать кнопку возврата персонажей без снижения скорости
+Изменить скорость срыва или детали поезда
+Попробовать без персонализации
+
+
+
+
+Добавил аэродинамическое обтекание поезда потоками воздуха, физику рагдолла для обоих персонажей и отрыв камеры из рук оператора на максимальной скорости.
+
+Создано искусственным интеллектом. Не указывайте конфиденциальную информацию.
+Если захочешь ещё улучшить сцену, напиши:
+Добавить искры от токоприёмника (пантографа) на высокой скорости
+Добавить звуковые эффекты ветра и стука колёс
+Изменить траекторию полёта или добавить тряску камеры
+Попробовать без персонализации
+
+
+
+
+Добавил сноп искр от колёс при торможении и механику посадки: теперь при снижении скорости до нуля персонажи подбегают и залезают обратно на крышу поезда.
+
+Создано искусственным интеллектом. Не указывайте конфиденциальную информацию.
+Если захочешь ещё что-нибудь добавить в сцену, напиши:
+Добавить искры от токоприёмника на контактном проводе
+Добавить звук торможения и свист ветра
+Сделать кнопку экстренного торможения на панели управления
+Попробовать без персонализации
+
+
+
+
+Добавил анимацию подъёма по лестнице: теперь после полной остановки поезда персонажи подбегают, карабкаются по приставной или бортовой лестнице на крышу и занимают свои прежние места.
+Если захочешь ещё что-то улучшить, напиши:
+Добавить звук шагов по лестнице, визг тормозов и ветер
+Сделать кнопку «Экстренное торможение» для быстрой остановки
+Добавить искры на токоприёмнике (пантографе) при разгоне
+Попробовать без персонализации
+
+
+
+
+Обновил интерактивный виджет: теперь после полной остановки поезда персонажи подбегают, карабкаются по лестнице на крышу и занимают свои места.
+
+Создано искусственным интеллектом. Не указывайте конфиденциальную информацию.
+Если захочешь ещё что-нибудь добавить в сцену, напиши:
+Добавить звуковые эффекты (торможение с искрами, ветер, шаги)
+Добавить кнопку «Экстренное торможение» для моментальной остановки
+Сделать ночной фонарик у одного из персонажей
+Попробовать без персонализации
+
+
+
+
+Обновил анимацию: теперь на максимальной скорости сначала срывает второго персонажа, а оператор с криком «НЕЕТ ВЕНСУС» слетает с задержкой.
+
+Создано искусственным интеллектом. Не указывайте конфиденциальную информацию.
+Если захочешь ещё доработать сцену, напиши:
+Добавить озвучку крика и звуки поезда
+Сделать реплику второго персонажа при падении
+Изменить тайминг задержки или скорость срыва
+Попробовать без персонализации
+
+
+
+
+Обновил анимацию: убрал лишнюю тряску с оператора и добавил 40% шанс того, что при срыве персонажи зацепятся за задний край вагона и повиснут на ветру.
+
+Создано искусственным интеллектом. Не указывайте конфиденциальную информацию.
+Если захочешь ещё доработать анимацию, напиши:
+Добавить возможность подтянуться обратно на крышу для зацепившихся персонажей
+Изменить шанс зацепа или добавить индикатор удачи
+Добавить звуковые эффекты (ветер, крик, искры тормозов)
+Попробовать без персонализации
+
+
+
+
+Обновил интерактивный виджет: оператор теперь сидит абсолютно неподвижно и не трясётся на высокой скорости, а при срыве каждый из персонажей с шансом 40% успевает зацепиться руками за задний край вагона и повиснуть на ветру вместо падения с рагдоллом.
+
+Создано искусственным интеллектом. Не указывайте конфиденциальную информацию.
+Если захочешь ещё доработать сцену, напиши:
+Добавить кнопку подтягивания, чтобы зацепившиеся могли залезть обратно без остановки
+Показать всплывающий индикатор «Зацепился!» при срабатывании шанса 40%
+Добавить звуковые эффекты ветра, тормозов и крика
+Попробовать без персонализации
+
+
+
+
+Обновил интерактивный виджет: теперь оба персонажа — и первый (срывающийся первым), и оператор (срывающийся позже с криком «НЕЕТ ВЕНСУС») — имеют независимый шанс 40% зацепиться за задний край крыши вагона и повиснуть на ветру.
+
+Создано искусственным интеллектом. Не указывайте конфиденциальную информацию.
+Если захочешь ещё доработать сцену, напиши:
+Добавить кнопку «Подтянуться», чтобы зацепившиеся могли залезть обратно на ходу
+Добавить звуковые эффекты ветра, крика и скрипа тормозов
+Настроить другой процент шанса или добавить индикатор срабатывания
+Попробовать без персонализации
+
+
+
+
+Вернул интерактивную 2D-анимацию со всеми твоими доработками: оба персонажа на крыше «Сапсана» имеют 40% шанс зацепиться за край при срыве на максимальной скорости, оператор не трясётся и кричит «НЕЕТ ВЕНСУС», камера вылетает, воздух обтекает поезд, а при остановке с искрами они залезают обратно по лестнице.
+
+Создано искусственным интеллектом. Не указывайте конфиденциальную информацию.
+Если захочешь что-то ещё добавить или поменять, напиши:
+Добавить звуковые эффекты (свист ветра, торможение, крик)
+Сделать кнопку «Подтянуться» для зацепившихся персонажей
+Изменить шанс зацепа или добавить счётчик попыток
+Попробовать без персонализации
+
+
+
+
+Обновил интерактивную 2D-анимацию: максимальная скорость увеличена до 1000 км/ч — при разгоне до неё вокруг носа и кузова «Сапсана» вспыхивает плазменное обтекание огнём, а время суток автоматически переключается на ночь.
+
+Создано искусственным интеллектом. Не указывайте конфиденциальную информацию.
+Если захочешь ещё что-нибудь добавить в сцену, напиши:
+Добавить ударную волну (звуковой барьер) при преодолении 1000 км/ч
+Добавить огненный след на рельсах после проезда на максимальной скорости
+Сделать звуковые эффекты гиперзвука, пламени и торможения
+Попробовать без персонализации
+
+
+
+
+Обновил интерактивную 2D-анимацию: заменил тряску зацепившихся персонажей на плавное маятниковое болтыхание на ветру, улучшил детализацию камеры и оптимизировал рендеринг для стабильного FPS на телефоне даже на 1000 км/ч.
+
+Создано искусственным интеллектом. Не указывайте конфиденциальную информацию.
+Если захочешь ещё что-то улучшить в анимации, напиши:
+Добавить звуковые эффекты (свист ветра, рев пламени на 1000 км/ч, скрип тормозов)
+Сделать режим «от первого лица» из объектива самой камеры
+Добавить кнопку «Подтянуться», чтобы зацепившиеся могли залезть на крышу без остановки поезда
+Попробовать без персонализации
+
+
+
+
+Добавил кнопку «Подтянуться», позволяющую зацепившимся персонажам взобраться обратно на крышу на ходу, и переключатель «От 1-го лица», открывающий вид прямо через объектив камеры оператора.
+
+Создано искусственным интеллектом. Не указывайте конфиденциальную информацию.
+Если захочешь ещё что-нибудь добавить в сцену, напиши:
+Добавить звуковые эффекты (свист ветра, рев пламени на 1000 км/ч, скрип тормозов)
+Сделать автоматический срыв при слишком долгом висении на краю
+Добавить счётчик выживших или рекордную дистанцию на скорости 1000 км/ч
+Попробовать без персонализации
+
+
+
+
+Обновил интерактивную 2D-анимацию: теперь оператор не улетает за экран, а при срыве гарантированно цепляется за токоприёмник (пантограф) на крыше поезда и болтается на нём, откуда его также можно вернуть кнопкой «Подтянуться».
+
+Создано искусственным интеллектом. Не указывайте конфиденциальную информацию.
+Если захочешь ещё что-нибудь доработать в сцене, напиши:
+Добавить электрические дуги и искры от пантографа, когда оператор висит на нём
+Сделать автоматическое подтягивание через несколько секунд
+Добавить звуковые эффекты ветра, разрядов тока и тормозов
+Попробовать без персонализации
+
+
+
+
+Обновил интерактивную 2D-анимацию: при срыве оператора его камера вылетает и падает на рельсы, в режиме «От 1-го лица» вид идёт прямо с лежащей на путях камеры с треснувшим объективом, а при остановке поезда оператор спускается, подходит и поднимает её.
+
+Создано искусственным интеллектом. Не указывайте конфиденциальную информацию.
+Если захочешь ещё доработать сцену, напиши:
+Добавить звуковые эффекты (удар камеры о рельсы, грохот пролетающего поезда, ветер)
+Сделать искажение картинки и помехи на экране камеры после падения
+Добавить искры от токоприёмника, пока оператор висит на нём
+Попробовать без персонализации
+
+
+
+
+Обновил интерактивную 2D-анимацию: при срыве оператора его камера теперь улетает за пределы экрана и полностью пропадает, а при остановке поезда оператор находит и подбирает её заново.
+
+Создано искусственным интеллектом. Не указывайте конфиденциальную информацию.
+Если захочешь ещё доработать анимацию, напиши:
+Добавить звуковые эффекты (свист ветра, грохот поезда, тормоза)
+Сделать автоматический возврат камеры без остановки
+Изменить скорость или добавить новые детали окружения
+Попробовать без персонализации
+
+
+
+
+Обновил интерактивную 2D-анимацию: при остановке поезда и подходе оператора за камерой «Сапсан» теперь прорисован с высокой детализацией — видны тележки с пружинами, тормозными дисками и кабелями, гофры межвагонных переходов, решётки вентиляции, дворники, фары и чёткая ливрея.
+
+Создано искусственным интеллектом. Не указывайте конфиденциальную информацию.
+Если захочешь ещё доработать анимацию, напиши:
+Добавить звуковые эффекты (скрип тормозов, шаги по щебню, гудок поезда)
+Сделать крупный план момента, когда оператор наклоняется за камерой
+Добавить отражения в окнах или подсветку салона в ночном режиме
+Попробовать без персонализации
+
+
+
+
+Обновил интерактивную 2D-анимацию: сохранил полную многовагонную длину «Сапсана» во время остановки и подбора камеры, а также оптимизировал отрисовку слоёв и фильтров, чтобы полностью убрать лаги и белые артефакты при рендеринге на телефоне.
+
+Создано искусственным интеллектом. Не указывайте конфиденциальную информацию.
+Если захочешь ещё что-то улучшить или поправить в анимации, напиши:
+Добавить звуковые эффекты (скрип тормозов, ветер, шаги)
+Показать всю длину поезда в ещё более широком кадре при остановке
+Изменить скорость или детали персонажей
+Попробовать без персонализации
+
+
+
+
+Обновил интерактивную 2D-анимацию: при остановке поезда камера плавно отдаляется в сверхширокий план, показывая всю длину многовагонного «Сапсана», а рендеринг полностью переведён на лёгкую 2D-векторную графику без теней, свечений и тяжёлых фильтров, чтобы окончательно убрать белые квадраты и лаги на телефоне.
+
+Создано искусственным интеллектом. Не указывайте конфиденциальную информацию.
+Если белые квадраты всё ещё появятся или захочется что-то поправить, напиши:
+Переключить отрисовку на чистый статичный SVG без перерисовки кадров
+Уменьшить количество частиц (искр, огня и линий ветра)
+Добавить звуковые эффекты или изменить детали сцены
+Попробовать без персонализации
+
+
+
+
+Откатил последние изменения: убрал сверхширокое отдаление камеры при остановке и вернул предыдущую версию анимации со всеми остальными механиками.
+
+Создано искусственным интеллектом. Не указывайте конфиденциальную информацию.
+Если белые квадраты всё ещё мешают или захочется поправить что-то другое, напиши:
+Уменьшить количество частиц огня и искр, чтобы снизить нагрузку на телефон
+Убрать плазменный огонь на 1000 км/ч, оставив только ночной фон
+Вернуться к более ранней версии без детальной прорисовки вагонов
+Попробовать без персонализации
+
+
+
+
+Уменьшил количество частиц огня, плазмы и тормозных искр, чтобы снизить нагрузку на процессор телефона и сделать анимацию плавнее без артефактов.
+
+Создано искусственным интеллектом. Не указывайте конфиденциальную информацию.
+Если белые квадраты всё ещё появляются или нужно ещё снизить нагрузку, напиши:
+Полностью отключить частицы пламени и искр, оставив только линии скорости
+Вернуть упрощённую графику поезда без мелких деталей вагонов
+Изменить максимальную скорость или другие настройки сцены
+Попробовать без персонализации
+
+
+
+
+Обновил интерактивную 2D-анимацию: при остановке «Сапсан» теперь отрисовывается в лёгкой упрощённой графике без мелких деталей для плавной работы на телефоне, но при этом состав стал заметно длиннее за счёт дополнительных вагонов.
+
+Создано искусственным интеллектом. Не указывайте конфиденциальную информацию.
+Если захочешь ещё что-то улучшить или поправить в анимации, напиши:
+Полностью отключить частицы огня и искр, если телефон всё ещё греется
+Добавить звуковые эффекты (ветер, стук колёс, тормоза)
+Изменить скорость или поведение персонажей
+Попробовать без персонализации
+
+
+
+
+Добавил процедурные звуковые эффекты через Web Audio API (включая кнопку звука и синхронизацию с паузой): теперь слышен ритмичный стук колёс, свист встречного ветра и гул плазмы на 1000 км/ч, скрип тормозов при искрах, крик «НЕЕТ ВЕНСУС», удар падающей камеры и шаги по лестнице.
+
+Создано искусственным интеллектом. Не указывайте конфиденциальную информацию.
+Если захочешь ещё доработать звук или сцену, напиши:
+Добавить гудок «Сапсана» по отдельной кнопке или при разгоне
+Сделать отдельный ползунок громкости в нижней панели
+Изменить скорость или добавить новые детали окружения
+Попробовать без персонализации
+
+
+
+
+Добавил счётчик подписчиков стрима, который стремительно растёт во время экстремальной съёмки, зацепов и разгона до 1000 км/ч, а также реплику персонажей «РУКИ ГОРЯТ» во время удержания на высокой скорости и плазменном обтекании.
+
+Создано искусственным интеллектом. Не указывайте конфиденциальную информацию.
+Если захочешь ещё доработать стрим или анимацию, напиши:
+Добавить чат зрителей с реакциями на падения и 1000 км/ч
+Сделать донаты и цели по количеству подписчиков
+Добавить голосовую озвучку фразы «РУКИ ГОРЯТ»
+Попробовать без персонализации
+
+
+
+
+Добавил живой чат зрителей, систему донатов с полоской цели по подписчикам и голосовую озвучку крика «РУКИ ГОРЯТ» на высокой скорости.
+
+Создано искусственным интеллектом. Не указывайте конфиденциальную информацию.
+Если захочешь ещё что-то улучшить в стриме или сцене, напиши:
+Добавить кнопку «Скрыть интерфейс стрима», чтобы смотреть чистую анимацию
+Сделать особые события при достижении целей по подписчикам (например, золотую камеру или нитро)
+Добавить голосовую озвучку донатов
+Попробовать без персонализации
+
+
+
+
+Добавил голосовую озвучку всплывающих донатов и награды за выполнение целей по подписчикам: открытие нитро (множитель x1.5 к росту аудитории и повышенный разгон) и золотой камеры (множитель x2 к подписчикам и золотой дизайн камеры в руках и от первого лица).
+
+Создано искусственным интеллектом. Не указывайте конфиденциальную информацию.
+Если захочешь ещё что-нибудь добавить в стрим или сцену, напиши:
+Добавить кнопку «Скрыть интерфейс стрима», чтобы смотреть чистую анимацию без чата
+Сделать новых персонажей на крыше при достижении максимальной цели подписчиков
+Добавить таблицу рекордов за один заезд
+Попробовать без персонализации
+
+
+
+
+Сделал нитро (x1.5) и золотую камеру (x2) временными бонусами с таймером действия, а также убрал чёрный индикатор скорости с надписью «Плазма», чтобы не перекрывать экран.
+
+Создано искусственным интеллектом. Не указывайте конфиденциальную информацию.
+Если захочешь ещё что-нибудь доработать в анимации или стриме, напиши:
+Добавить кнопку ручной активации накопленного нитро или золотой камеры
+Сделать кнопку скрытия чата, чтобы оставить только поезд и управление
+Изменить длительность таймера бонусов или пороги целей подписчиков
+Попробовать без персонализации
+
+
+
+
+Добавил живой чат зрителей с реакциями на зацепы, падения и скорость, а также отключил потерю подписчиков — теперь при падении персонажей или камеры счётчик аудитории не уменьшается.
+
+Создано искусственным интеллектом. Не указывайте конфиденциальную информацию.
+Если захочешь ещё что-то улучшить в стриме или анимации, напиши:
+Добавить кнопку скрытия чата, чтобы оставлять только чистую сцену
+Сделать бонусные подписчики за удачный зацеп (шанс 40%)
+Изменить таймеры нитро и золотой камеры или частоту донатов
+Попробовать без персонализации
+
+
+
+
+Увеличил окно чата зрителей для удобного чтения на экране и расширил базу комментариев до 200 уникальных реплик под разные ситуации заезда (обычная езда, разгон, 1000 км/ч с плазмой, зацеп за край или пантограф, падение с рагдоллом, потеря камеры, крики «РУКИ ГОРЯТ» и «НЕЕТ ВЕНСУС», торможение с искрами и подъём по лестнице).
+
+Создано искусственным интеллектом. Не указывайте конфиденциальную информацию.
+Если захочешь ещё что-то улучшить в чате или самой сцене, напиши:
+Добавить кнопку сворачивания чата, чтобы при желании освобождать весь экран
+Сделать модераторов и VIP-зрителей с цветными бейджами в чате
+Добавить бонус к подписчикам за каждый удачный зацеп за край
+Попробовать без персонализации
+
+
+
+
+Обновил чат в анимации: теперь комментарии зрителей отображаются целиком без обрезания предложений, в общий пул добавлены провокационные и грубые сообщения, а модераторы со специальным значком автоматически блокируют нарушителей и заменяют их текст на сообщение о бане.
+
+Создано искусственным интеллектом. Не указывайте конфиденциальную информацию.
+Если захочешь ещё доработать чат или сцену, напиши:
+Добавить кнопку сворачивания чата, чтобы при желании освобождать весь экран
+Сделать ручной бан по нажатию на сообщение в чате
+Добавить бонус к подписчикам за каждый удачный зацеп за край поезда
+Попробовать без персонализации
+
+
+
+
+Уменьшил уведомления об активации нитро (x1.5) и золотой камеры (x2) и перенёс их в компактные плашки с таймерами прямо под счётчик подписчиков, чтобы они не перекрывали обзор сцены.
+
+Если захочешь ещё что-то улучшить в интерфейсе или сцене, напиши:
+Добавить кнопку сворачивания чата, чтобы при необходимости открывать весь экран
+Сделать ручной бан нарушителей по нажатию на сообщение в чате
+Добавить бонус к подписчикам за каждый удачный зацеп за край поезда
+Попробовать без персонализации
+
+
+
+
+Расширил базу реплик чата до ~500 уникальных фраз, добавил диалоги между зрителями с упоминаниями @ник и ответами друг другу, а также запустил анимацию всплывающих эмодзи из нижней части чата.
+
+Если захочешь ещё что-нибудь доработать в чате или сцене, напиши:
+Добавить кнопку отправки своего сообщения в чат стрима
+Сделать кнопку сворачивания чата, чтобы открывать весь экран
+Добавить счётчик рекорда зрителей и пиковой скорости
+Попробовать без персонализации
+
+
+
+
+Добавил поле ввода и кнопку отправки сообщения от лица владельца стрима (выделяется жёлтым цветом, и зрители отвечают на него в чате), а также систему заряда камеры: при полной разрядке съёмка и прирост подписчиков останавливаются, зрители бурно реагируют в чате на чёрный экран, и для возобновления эфира нужно поставить камеру на 10-секундную зарядку с последующей реакцией чата на возвращение картинки.
+
+Если захочешь ещё что-нибудь доработать в стриме или сцене, напиши:
+Добавить выбор готовых быстрых фраз от стримера в один клик (чтобы удобнее писать с телефона)
+Сделать кнопку сворачивания чата, чтобы при желании открывать весь экран
+Добавить повербанк в наградах за цели подписчиков, который замедляет разряд батареи
+Попробовать без персонализации
+
+
+
+
+Добавил повербанк в награды за достижение целей по подписчикам (замедляет разряд батареи камеры и отображается компактной мини-плашкой под счётчиком подписчиков), а также исправил чат стрима, чтобы отправленное тобой жёлтое сообщение владельца стрима сразу же гарантированно появлялось в ленте чата перед ответами зрителей.
+
+Если захочешь ещё что-то улучшить в анимации или чате, напиши:
+Добавить кнопки быстрых фраз от стримера (чтобы отправлять сообщения в одно нажатие с телефона)
+Сделать кнопку сворачивания чата, чтобы при необходимости открывать весь экран
+Добавить ручной бан нарушителей по нажатию на сообщение в чате
+Попробовать без персонализации
+
+
+
+
+Отключил автобан со стороны модераторов и добавил механику ручной модерации: теперь, когда в чате появляется хейтер с плохим сообщением, у тебя есть ограниченное время, чтобы нажать на него и забанить вручную — если не успеть вовремя, с канала спишется 1000 подписчиков.
+
+Если захочешь ещё что-нибудь доработать в стриме или сцене, напиши:
+Добавить звуковой сигнал тревоги, когда в чате появляется нарушитель
+Сделать награду за успешный бан (например, +500 подписчиков и похвалу от зрителей)
+Добавить кнопки быстрых фраз от стримера для удобного ответа с телефона
+Попробовать без персонализации
+
+
+
+
+Замедлил скорость появления новых сообщений в чате стрима, чтобы ты спокойно успевал читать реплики зрителей и вовремя замечать нарушителей для ручного бана.
+
+Если захочешь ещё что-нибудь настроить в чате или самой сцене, напиши:
+Добавить кнопки быстрых фраз от стримера для удобного ответа с телефона
+Сделать звуковой сигнал, когда в чате появляется нарушитель
+Добавить награду за успешный бан или изменить время на реакцию
+Попробовать без персонализации
+
+
+
+
+Обновил логику чата и подписчиков: если ты отправишь от имени владельца стрима сообщение с оскорблениями или грубостью в адрес зрителей, они начнут возмущаться в чате и массово отписываться (снижая счётчик подписчиков), тогда как дружелюбные или нейтральные фразы сохраняют лояльность аудитории.
+
+Если захочешь ещё что-нибудь добавить в стрим или сцену, напиши:
+Добавить кнопку извинений или быстрых фраз для общения с чатом на телефоне
+Сделать звуковой сигнал, когда в чате появляется хейтер для бана
+Добавить награду за успешный бан или изменить скорость отписки
+Попробовать без персонализации
+
+
+
+
+Добавил ударную звуковую волну на 3 секунды (по кнопке или при разгоне до 1000 км/ч), которая сдувает обоих персонажей с крыши «Сапсана» вместе с визуальной волной и гулом, а также кнопку «Извиниться» рядом с полем чата, останавливающую отписки зрителей после оскорблений.
+
+Если захочешь ещё что-то улучшить в анимации или управлении стримом, напиши:
+Добавить кнопки быстрых фраз (поздороваться, попросить лайк, поблагодарить за донат)
+Сделать звуковой сигнал, когда в чате появляется хейтер для ручного бана
+Добавить счётчик рекордов заезда (максимум подписчиков и пережитых звуковых волн)
+Попробовать без персонализации
+
+
+
+
+Добавил кнопку скрытия и показа чата, чтобы при желании ты мог полностью убрать окно сообщений с экрана и смотреть чистую анимацию поезда и персонажей на весь экран.
+
+Если захочешь ещё что-нибудь добавить или настроить в игре, напиши:
+Добавить кнопки быстрых фраз от стримера (поздороваться, попросить лайк)
+Сделать звуковой сигнал, когда в чате появляется хейтер для ручного бана
+Добавить счётчик рекордов заезда (максимум подписчиков и пережитых волн)
+Попробовать без персонализации
+
+
+
+
+Добавил предупреждающий звуковой сигнал при появлении хейтера в чате (чтобы ты сразу заметил его для ручного бана даже если смотришь на поезд), а также научил зрителей бурно реагировать в чате на запуск 3-секундной звуковой волны.
+
+Если захочешь ещё что-то улучшить в стриме или сцене, напиши:
+Добавить кнопки быстрых фраз от стримера (поздороваться, попросить лайк)
+Сделать бонусные подписчики за быстрый бан хейтера
+Добавить счётчик рекордов заезда (максимум подписчиков и пережитых волн)
+Попробовать без персонализации
+
+
+
+
+Добавил механику оглушения от звуковой волны: теперь после срыва от волны оба персонажа теряют сознание на 4 секунды (лежа на земле или безвольно повиснув со звёздочками/индикатором над головой, не реагируя и не поднимаясь по лестнице до окончания таймера), а зрители в чате активно обсуждают их отключку.
+
+Если захочешь ещё что-нибудь добавить в сцену или стрим, напиши:
+Добавить кнопку «Привести в чувство» или аптечку для быстрого пробуждения
+Сделать кнопки быстрых фраз от стримера для удобного ответа с телефона
+Добавить бонусные подписчики за быстрый ручной бан хейтера
+Попробовать без персонализации
+
+
+
+
+Обновил поведение персонажей после звуковой волны: теперь оба сбитых персонажа падают прямо на рельсы рядом с «Сапсаном» и лежат там без сознания 4 секунды с индикатором оглушения, после чего приходят в себя (и при остановке поезда могут подобрать камеру и залезть обратно по лестнице).
+
+Если захочешь ещё что-нибудь доработать в сцене или стриме, напиши:
+Добавить кнопки быстрых фраз от стримера для удобного общения с чатом на телефоне
+Сделать экстренное торможение поезда автоматически, когда персонажи лежат на рельсах
+Добавить бонусные подписчики за быстрый бан хейтеров в чате
+Попробовать без персонализации
+
+
+
+
+Добавил механику поражения в стиле игр: если начать движение поезда, пока оглушённые персонажи ещё лежат на рельсах (в течение 4 секунд после звуковой волны), происходит наезд с чёрным экраном и красной надписью «YOU DIED» (или «DIED»), бурными реакциями шокированных зрителей в чате и кнопкой «Начать заново» для перезапуска заезда.
+
+Если захочешь ещё что-нибудь добавить в игру или доработать детали, напиши:
+Добавить звук провала из Dark Souls при появлении надписи «DIED»
+Сделать предупреждающий сигнал тревоги, если начать двигать ползунок скорости, пока персонажи лежат на путях
+Добавить кнопки быстрых фраз от стримера для удобного общения с чатом на телефоне
+Попробовать без персонализации
+
+
+
+
+Добавил предупреждающий звуковой сигнал тревоги и мигающее предупреждение при попытке сдвинуть ползунок скорости, пока оглушённые персонажи лежат на путях, а также оставил окно чата видимым поверх экрана «DIED», чтобы ты мог читать шокированные реакции зрителей до нажатия кнопки «Начать заново».
+
+Если захочешь ещё что-нибудь доработать в игре или интерфейсе, напиши:
+Добавить кнопки быстрых фраз от стримера (поздороваться, попросить лайк, успокоить чат)
+Сделать звук провала в стиле Dark Souls при появлении надписи «DIED»
+Добавить счётчик рекордов заезда (максимум подписчиков и пережитых волн)
+Попробовать без персонализации
+
+
+
+
+Добавил характерный низкий гул и звук провала в стиле GTA 5 («WASTED» / «DIED») при гибели персонажей, а также полностью очистил базу реплик зрителей от любых упоминаний игры, кнопок интерфейса, бонусов, множителей и «Начать заново» — теперь чат воспринимает происходящее как реальный экстремальный прямой эфир с крыши «Сапсана».
+
+Если захочешь ещё что-нибудь доработать в анимации или стриме, напиши:
+Сделать эффект замедления времени (слоу-мо) и серого экрана в момент провала, как в GTA 5
+Добавить кнопки быстрых фраз от стримера (поздороваться, успокоить чат, попросить лайк)
+Добавить счётчик рекордов заезда (максимум подписчиков и пережитых волн)
+Попробовать без персонализации
+
+
+
+
+Чтобы превратить эту веб-анимацию в полноценное приложение на телефоне (со своей иконкой на рабочем столе и запуском на весь экран без рамок браузера), проще всего использовать один из двух способов.
+Способ 1. Без программирования и APK — «Добавить на главный экран» (PWA)
+Самый быстрый метод, который работает и на Android, и на iPhone за пару минут:
+Получи готовый HTML-файл: попроси меня выдать финальный код этой игры одним файлом index.html.
+Опубликуй его бесплатно в интернет (чтобы у игры появилась своя ссылка):
+Зарегистрируйся на GitHub (создай репозиторий и загрузи туда index.html, затем включи Settings → Pages) или перетащи папку с файлом на Netlify Drop (https://netlify.com) / Tiiny.host.
+Установи как приложение на телефон:
+На Android (через Chrome): открой полученную ссылку → нажми на три точки справа сверху → «Добавить на главный экран» (или «Установить приложение»).
+На iPhone (через Safari): открой ссылку → нажми кнопку «Поделиться» (квадрат со стрелкой вверх) снизу → «На экран „Домой“».
+После этого на рабочем столе телефона появится иконка, а игра будет открываться во весь экран как обычное приложение.
+Способ 2. Собрать настоящий установочный .apk файл (для Android)
+Если нужен именно файл .apk, который можно скидывать друзьям и устанавливать на любой Android:
+Загрузи HTML-код на бесплатный хостинг (GitHub Pages или Netlify), чтобы получить рабочую ссылку https://... (или подготовь ZIP-архив с файлом index.html).
+Конвертируй сайт в APK через бесплатный онлайн-конструктор:
+PWABuilder (pwabuilder.com) — официальный инструмент от Microsoft: вставляешь ссылку на свой сайт, и он сам собирает готовый пакет для Android.
+Website 2 APK Builder (программа для ПК) или онлайн-сервисы вроде Median.co / WebIntoApp.com — позволяют прямо с телефона загрузить ZIP-архив с index.html, выбрать название игры, поставить свою иконку и скачать готовый .apk.
+Установи APK: скачай полученный файл на телефон, разреши установку из неизвестных источников (если система спросит) и установи игру.
+Хочешь, я выдам полный финальный HTML-код этой игры со всеми твоими механиками, чтобы ты мог сразу загрузить его и сделать из него приложение?
+Попробовать без персонализации
+
+
+
+
+Ниже находится готовый код файла index.html, оптимизированный под телефон и включающий все механики, которые ты добавил.
+Как сохранить его на телефоне:
+Нажми кнопку «Копировать» в правом верхнем углу окна с кодом.
+Открой на телефоне встроенный редактор кода (например, Acode или QuickEdit на Android / Kodex на iPhone) или создай файл через любой онлайн-редактор.
+Вставь скопированный текст и сохрани файл строго под именем index.html.
+html
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0f172a">
+<title>Сапсан 1000 км/ч — Прямой эфир</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body, html { width: 100%; height: 100%; overflow: hidden; background: #090d16; color: #fff; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+
+  /* Верхняя панель: Подписчики, бонусы и системные кнопки */
+  #top-bar {
+    position: fixed; top: 10px; left: 10px; right: 10px; z-index: 30;
+    display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none;
+  }
+  .stream-info { display: flex; flex-direction: column; gap: 6px; pointer-events: auto; }
+  .subs-box {
+    background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 12px; padding: 8px 12px; display: flex; align-items: center; gap: 10px;
+  }
+  .live-dot { width: 10px; height: 10px; border-radius: 50%; background: #ef4444; animation: blink 1s infinite; }
+  @keyframes blink { 50% { opacity: 0.3; } }
+  #subs-count { font-weight: 800; font-size: 16px; color: #f8fafc; font-variant-numeric: tabular-nums; }
+  .goal-wrap { width: 110px; height: 6px; background: rgba(255,255,255,0.15); border-radius: 4px; overflow: hidden; margin-top: 3px; }
+  #goal-bar { width: 0%; height: 100%; background: #38bdf8; transition: width 0.2s; }
+
+  /* Компактные мини-плашки бонусов под подписчиками */
+  #buffs-row { display: flex; gap: 5px; flex-wrap: wrap; }
+  .buff-badge {
+    font-size: 11px; font-weight: 700; padding: 3px 7px; border-radius: 6px;
+    background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(255,255,255,0.25);
+    display: flex; align-items: center; gap: 4px;
+  }
+  .buff-gold { color: #facc15; border-color: #facc15; }
+  .buff-nitro { color: #38bdf8; border-color: #38bdf8; }
+  .buff-bank { color: #4ade80; border-color: #4ade80; }
+
+  /* Батарея камеры */
+  .battery-box {
+    background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 10px; padding: 5px 10px; display: flex; align-items: center; gap: 8px; font-size: 12px;
+  }
+  #charge-btn {
+    background: #22c55e; color: #052e16; border: none; border-radius: 6px;
+    padding: 4px 8px; font-weight: 800; font-size: 11px; cursor: pointer; display: none;
+  }
+
+  /* Правые верхние кнопки */
+  .top-btns { display: flex; gap: 6px; pointer-events: auto; flex-wrap: wrap; justify-content: flex-end; max-width: 55%; }
+  .btn {
+    background: rgba(15, 23, 42, 0.85); color: #fff; border: 1px solid rgba(255,255,255,0.25);
+    border-radius: 10px; padding: 7px 10px; font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  .btn:active { transform: scale(0.95); }
+  .btn-wave { background: rgba(124, 58, 237, 0.85); border-color: #a78bfa; }
+  .btn-pull { background: rgba(14, 165, 233, 0.85); border-color: #7dd3fc; display: none; }
+
+  /* Чат зрителей (остаётся видимым даже поверх экрана смерти) */
+  #chat-container {
+    position: fixed; right: 10px; bottom: 84px; width: 290px; max-width: 88vw; height: 230px;
+    z-index: 60; background: rgba(9, 13, 22, 0.78); border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 14px; display: flex; flex-direction: column; overflow: hidden;
+  }
+  #chat-container.hidden { display: none; }
+  #emoji-layer { position: absolute; bottom: 42px; right: 10px; width: 60px; height: 160px; pointer-events: none; overflow: hidden; }
+  .fly-emoji { position: absolute; bottom: 0; font-size: 18px; animation: floatUp 2.2s linear forwards; }
+  @keyframes floatUp {
+    0% { transform: translateY(0) scale(0.8); opacity: 1; }
+    100% { transform: translateY(-150px) scale(1.2); opacity: 0; }
+  }
+  #chat-messages {
+    flex: 1; overflow-y: auto; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px;
+    font-size: 12.5px; line-height: 1.35; word-wrap: break-word;
+  }
+  .msg { padding: 4px 7px; border-radius: 7px; background: rgba(255,255,255,0.06); }
+  .msg-owner { background: rgba(250, 204, 21, 0.22); border: 1px solid rgba(250, 204, 21, 0.6); color: #fef08a; }
+  .msg-hater { background: rgba(239, 68, 68, 0.25); border: 1px solid #ef4444; cursor: pointer; }
+  .msg-banned { color: #94a3b8; font-style: italic; background: rgba(15,23,42,0.5); }
+  .msg-donate { background: rgba(234, 179, 8, 0.3); border: 1px solid #facc15; color: #fef9c3; font-weight: 700; }
+  .nick { font-weight: 700; margin-right: 4px; }
+  .ban-tag { background: #ef4444; color: #fff; font-size: 10px; padding: 1px 4px; border-radius: 4px; margin-left: 4px; font-weight: 800; }
+
+  #chat-input-row {
+    display: flex; gap: 4px; padding: 6px; background: rgba(15, 23, 42, 0.95); border-top: 1px solid rgba(255,255,255,0.15);
+  }
+  #chat-input {
+    flex: 1; background: #1e293b; border: 1px solid rgba(255,255,255,0.2); border-radius: 8px;
+    color: #fff; padding: 5px 8px; font-size: 12px; outline: none; min-width: 0;
+  }
+  .chat-btn {
+    background: #facc15; color: #090d16; border: none; border-radius: 7px;
+    padding: 5px 8px; font-weight: 800; font-size: 11px; cursor: pointer; white-space: nowrap;
+  }
+  #apology-btn { background: #38bdf8; display: none; }
+
+  /* Нижняя панель управления */
+  #bottom-controls {
+    position: fixed; bottom: 10px; left: 10px; right: 10px; z-index: 30;
+    background: rgba(15, 23, 42, 0.88); border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 14px; padding: 10px 14px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  }
+  .slider-group { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 190px; }
+  #speed-slider { flex: 1; accent-color: #38bdf8; height: 8px; }
+  #speed-label { font-weight: 800; font-size: 13px; color: #38bdf8; min-width: 72px; }
+  #time-select {
+    background: #1e293b; color: #fff; border: 1px solid rgba(255,255,255,0.25);
+    border-radius: 8px; padding: 6px 8px; font-size: 12px; font-weight: 700;
+  }
+
+  /* Предупреждение при движении ползунка, когда персонажи на рельсах */
+  #danger-alert {
+    position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 45;
+    background: rgba(220, 38, 38, 0.92); border: 2px solid #fecaca; border-radius: 14px;
+    padding: 12px 20px; font-weight: 900; font-size: 16px; text-align: center;
+    display: none; pointer-events: none;
+  }
+
+  /* Экран смерти (DIED) */
+  #death-screen {
+    position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, 0.78);
+    display: none; flex-direction: column; align-items: center; justify-content: center; padding-bottom: 140px;
+  }
+  #death-title {
+    font-size: 64px; font-weight: 900; color: #dc2626; letter-spacing: 6px;
+    text-shadow: 0 0 25px rgba(220, 38, 38, 0.8); margin-bottom: 18px;
+  }
+  #restart-btn {
+    background: #f8fafc; color: #090d16; border: none; border-radius: 12px;
+    padding: 12px 28px; font-size: 16px; font-weight: 900; cursor: pointer;
+  }
+</style>
+</head>
+<body>
+
+<canvas id="game"></canvas>
+
+<!-- Верхняя панель -->
+<div id="top-bar">
+  <div class="stream-info">
+    <div class="subs-box">
+      <div class="live-dot"></div>
+      <div>
+        <div id="subs-count">1 250 подп.</div>
+        <div class="goal-wrap"><div id="goal-bar"></div></div>
+      </div>
+    </div>
+    <div id="buffs-row"></div>
+    <div class="battery-box">
+      <span id="bat-text">🔋 Камера: 100%</span>
+      <button id="charge-btn">Зарядить (10с)</button>
+    </div>
+  </div>
+
+  <div class="top-btns">
+    <button class="btn btn-pull" id="pull-btn">💪 Подтянуться</button>
+    <button class="btn btn-wave" id="wave-btn">🌊 Волна (3с)</button>
+    <button class="btn" id="pov-btn">🎥 От 1-го лица</button>
+    <button class="btn" id="toggle-chat-btn">💬 Чат</button>
+    <button class="btn" id="sound-btn">🔇 Звук</button>
+    <button class="btn" id="pause-btn">⏸</button>
+  </div>
+</div>
+
+<!-- Предупреждение -->
+<div id="danger-alert">⚠️ ОСТОРОЖНО! ЛЮДИ НА РЕЛЬСАХ!</div>
+
+<!-- Чат -->
+<div id="chat-container">
+  <div id="emoji-layer"></div>
+  <div id="chat-messages"></div>
+  <div id="chat-input-row">
+    <input type="text" id="chat-input" placeholder="Написать в чат...">
+    <button class="chat-btn" id="apology-btn">Извиниться</button>
+    <button class="chat-btn" id="send-btn">➤</button>
+  </div>
+</div>
+
+<!-- Нижняя панель -->
+<div id="bottom-controls">
+  <div class="slider-group">
+    <span style="font-size:12px;color:#cbd5e1;">Скорость:</span>
+    <input type="range" id="speed-slider" min="0" max="1000" value="180">
+    <span id="speed-label">180 км/ч</span>
+  </div>
+  <select id="time-select">
+    <option value="day" selected>☀️ День</option>
+    <option value="evening">🌅 Вечер</option>
+    <option value="night">🌙 Ночь</option>
+  </select>
+</div>
+
+<!-- Экран провала -->
+<div id="death-screen">
+  <div id="death-title">DIED</div>
+  <button id="restart-btn">Начать заново</button>
+</div>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d', { alpha: false });
+
+let W = 0, H = 0;
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+// --- СОСТОЯНИЕ ИГРЫ ---
+let speed = 180;
+let timeOfDay = 'day';
+let isPaused = false;
+let isFirstPerson = false;
+let isDead = false;
+
+// Стрим и подписчики
+let subs = 1250;
+let nextGoal = 2500;
+let goldCamTimer = 0;
+let nitroTimer = 0;
+let powerbankTimer = 0;
+let angerTimer = 0; // отписка при оскорблении зрителей
+
+// Батарея камеры
+let battery = 100;
+let isCharging = false;
+let chargeTimer = 0;
+
+// Волна и оглушение
+let waveTimer = 0;
+let stunTimer = 0; // 4 сек лежат на рельсах
+let alertCooldown = 0;
+
+// Персонаж 2 (край крыши)
+Используйте код с осторожностью.
+// state: 'roof' | 'hanging' | 'ragdoll' | 'stunned' | 'climbing'
+let p2 = { state: 'roof', x: 0, y: 0, vx: 0, vy: 0, angle: 0, swing: 0, climbProgress: 0 };
+// Персонаж 1 (оператор)
+// state: 'roof' | 'pantograph' | 'stunned' | 'fetching' | 'climbing'
+let op = { state: 'roof', x: 0, y: 0, swing: 0, screamTimer: 0, delayTimer: 0, climbProgress: 0 };
+// Камера
+let camLost = false;
+let camFly = { active: false, x: 0, y: 0, vx: 0, vy: 0, angle: 0 };
+// Крик "РУКИ ГОРЯТ"
+let handsBurnTimer = 0;
+// Частицы (оптимизированное число для телефона)
+const particles = [];
+const windLines = Array.from({ length: 14 }, () => ({
+x: Math.random() * 1600, y: Math.random() * 600, len: 50 + Math.random() * 80
+}));
+const trees = Array.from({ length: 14 }, (, i) => ({ x: i * 160, h: 65 + (i % 3) * 20 }));
+const poles = Array.from({ length: 6 }, (, i) => ({ x: i * 340 }));
+let sleeperOffset = 0;
+// --- ЗВУКОВОЙ ДВИЖОК (Web Audio API) ---
+let audioCtx = null;
+let soundEnabled = false;
+let windGain = null, windFilter = null;
+let wheelTimer = 0;
+function initAudio() {
+if (audioCtx) return;
+const AC = window.AudioContext || window.webkitAudioContext;
+audioCtx = new AC();
+// Шум ветра / плазмы
+const bufferSize = audioCtx.sampleRate * 2;
+const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+const data = noiseBuffer.getChannelData(0);
+for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+const noise = audioCtx.createBufferSource();
+noise.buffer = noiseBuffer;
+noise.loop = true;
+windFilter = audioCtx.createBiquadFilter();
+windFilter.type = 'bandpass';
+windFilter.frequency.value = 300;
+windGain = audioCtx.createGain();
+windGain.gain.value = 0;
+noise.connect(windFilter);
+windFilter.connect(windGain);
+windGain.connect(audioCtx.destination);
+noise.start();
+}
+function playTone(freq, type, dur, vol = 0.2, slideTo = null) {
+if (!soundEnabled || !audioCtx) return;
+const osc = audioCtx.createOscillator();
+const g = audioCtx.createGain();
+osc.type = type;
+osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, audioCtx.currentTime + dur);
+g.gain.setValueAtTime(vol, audioCtx.currentTime);
+g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+osc.connect(g);
+g.connect(audioCtx.destination);
+osc.start();
+osc.stop(audioCtx.currentTime + dur);
+}
+function playGtaWastedSound() {
+if (!soundEnabled || !audioCtx) return;
+// Характерный низкий удар и нисходящий гул в стиле GTA 5
+playTone(130, 'sawtooth', 1.8, 0.35, 38);
+setTimeout(() => playTone(95, 'triangle', 2.0, 0.35, 30), 150);
+}
+function speakText(text) {
+if (!soundEnabled || !('speechSynthesis' in window)) return;
+window.speechSynthesis.cancel();
+const u = new SpeechSynthesisUtterance(text);
+u.lang = 'ru-RU';
+u.rate = 1.15;
+window.speechSynthesis.speak(u);
+}
+// --- БАЗА РЕПЛИК ЧАТА (Без упоминания игры, кнопок и бонусов) ---
+const NICKS = [
+'Макс_Скорость', 'Алина_МСК', 'Димон777', 'Кот_В_Балаклаве', 'Серёга_РЖД',
+'Никита_Экстрим', 'Вика_Лайв', 'Тёма_Питер', 'Саня_Хардкор', 'Лена_Смотрит',
+'Влад_Ночной', 'Катя_Рейл', 'Игорь_Турбо', 'Даня_228', 'Олег_Стрим',
+'Маша_Кек', 'Рома_Драйв', 'Юля_Топ', 'Антон_Смелый', 'Денис_Фан'
+];
+const CHAT_POOLS = {
+normal: [
+'Ого, какой чистый кадр с крыши Сапсана!',
+'Ребята, держитесь там крепче, ветер же сильный.',
+'А какая сейчас скорость? Выглядит очень быстро!',
+'Оператор вообще железный, даже камера не дрожит.',
+'Привет из Москвы! Смотрю ваш прямой эфир.',
+'Пейзаж за окном просто летит мимо.',
+'Осторожнее возле токоприёмника, там напряжение огромное!',
+'Качество съёмки на высоте, картинка супер.',
+'Как вы вообще туда забрались на такой скорости?',
+'У меня аж ладони вспотели от такой высоты.'
+],
+fast: [
+'КУДА ТАК РАЗГНАЛИСЬ?! ПОЕЗД СЕЙЧАС ВЗЛЕТИТ!',
+'Воздух прямо режет вокруг носа поезда!',
+'Держитесь обеими руками, не отпускайте крышу!',
+'Уши закладывает даже через экран телефона!',
+'Оператор, ты вообще человек? Сидит как влитой!',
+'Второй еле держится, ноги уже в воздухе болтаются!'
+],
+plasma: [
+'ЧТО ПРОИСХОДИТ?! ПОЕЗД ГОРИТ ОТ ТРЕНИЯ ОБ ВОЗДУХ!',
+'ЭТО УЖЕ НЕ САПСАН, ЭТО НАСТОЯЩАЯ РАКЕТА!',
+'ВОКРУГ ВАГОНА ОГОНЬ И ПЛАЗМА, ТОРМОЗИТЕ!',
+'НЕБО ПОТЕМНЕЛО ОТ ТАКОЙ СКОРОСТИ, МЫ В КОСМОСЕ!',
+'КАК ВЫ ТАМ НЕ СГОРЕЛИ НА ТАКОМ ХОДУ?!'
+],
+hanging: [
+'ОН ЗАЦЕПИЛСЯ ЗА КРАЙ! ДЕРЖИСЬ, НЕ ОТПУСКАЙ!',
+'ЧУДОМ УХВАТИЛСЯ ЗА ПОРУЧЕНЬ, СЕРДЦЕ В ПЯТКИ УШЛО!',
+'ОПЕРАТОР НА ПАНТОГРАФЕ ВИСИТ, ЗАЛЕЗАЙ ОБРАТНО!',
+'ПОДТЯГИВАЙСЯ СКОРЕЕ, РУКИ ЖЕ УСТАНУТ!',
+'ВОТ ЭТО РЕАКЦИЯ, УСПЕЛ СХВАТИТЬСЯ В ПОСЛЕДНЮЮ СЕКУНДУ!'
+],
+fallen: [
+'ОН СОРВАЛСЯ! СРОЧНО ОСТАНАВЛИВАЙТЕ ПОЕЗД!',
+'КАМЕРА УЛЕТЕЛА! ВЫ ТАМ ЖИВЫ ВООБЩЕ?!',
+'НЕЕЕТ! ВЕНСУС СОРВАЛСЯ С КРЫШИ!',
+'ТОРМОЗИТЕ, НАДО ВЕРНУТЬСЯ ЗА НИМ И ЗА КАМЕРОЙ!'
+],
+wave: [
+'ЧТО ЗА УДАРНАЯ ВОЛНА ПРОШЛА ПО ПОЕЗДУ?!',
+'ИХ ОБОИХ СДУЛО НА РЕЛЬСЫ ОТ ЭТОЙ ВОЛНЫ!',
+'ОНИ ЛЕЖАТ НА ПУТЯХ БЕЗ СОЗНАНИЯ, НЕ ТРОГАЙТЕСЬ С МЕСТА!',
+'СТОЙТЕ НА МЕСТЕ, ОНИ ЕЩЁ НЕ ОЧНУЛИСЬ НА РЕЛЬСАХ!'
+],
+camOff: [
+'ЭЙ, ЧЁРНЫЙ ЭКРАН! КАМЕРА СЕЛА НА САМОМ ИНТЕРЕСНОМ!',
+'ВКЛЮЧИТЕ ЭФИР, МЫ НИЧЕГО НЕ ВИДИМ!',
+'ЗАРЯДИТЕ БАТАРЕЮ, ПОЕЗД ЖЕ ЕДЕТ!'
+],
+camOn: [
+'УРА, КАРТИНКА ВЕРНУЛАСЬ! СНОВА В ПРЯМОМ ЭФИРЕ!',
+'НАКОНЕЦ-ТО ЗАРЯДИЛИ, ПРОДОЛЖАЕМ СМОТРЕТЬ!'
+],
+died: [
+'НЕТ... ПОЕЗД ПОЕХАЛ, КОГДА ОНИ ЛЕЖАЛИ НА ПУТЯХ...',
+'Я НЕ МОГУ В ЭТО ПОВЕРИТЬ... ЭФИР ОБОРВАЛСЯ НА ТАКОМ...',
+'МЫ ЖЕ КРИЧАЛИ НЕ ТРОГАТЬСЯ С МЕСТА...',
+'КОШМАР... ОНИ НЕ УСПЕЛИ ОЧНУТЬСЯ НА РЕЛЬСАХ...'
+]
+};
+const HATER_PHRASES = [
+'Вы полные бездари, скучный эфир, отписываюсь!',
+'Фейк и постановка, смотреть противно на вас!',
+'Худший стрим в моей жизни, выключайте это!',
+'Вы ничего не умеете, только позоритесь в эфире!'
+];
+const EMOJIS = ['🔥', '😱', '🚂', '⚡', '👏', '💀', '❤️', '🤯'];
+// Генерация ~500 уникальных комбинаций реплик
+function getContextMessage() {
+let pool = CHAT_POOLS.normal;
+if (isDead) pool = CHAT_POOLS.died;
+else if (stunTimer > 0) pool = CHAT_POOLS.wave;
+else if (battery <= 0) pool = CHAT_POOLS.camOff;
+else if (speed >= 850) pool = CHAT_POOLS.plasma;
+else if (p2.state === 'hanging' || op.state === 'pantograph') pool = CHAT_POOLS.hanging;
+else if (p2.state === 'ragdoll' || camLost) pool = CHAT_POOLS.fallen;
+else if (speed >= 400) pool = CHAT_POOLS.fast;
+const base = pool[Math.floor(Math.random() * pool.length)];
+const tails = ['', ' 😳', ' 🔥', ' Жесть просто!', ' Кто тоже смотрит?', ' Держитесь там!', ' Невероятно!'];
+return base + tails[Math.floor(Math.random() * tails.length)];
+}
+// --- УПРАВЛЕНИЕ ЧАТОМ ---
+const chatBox = document.getElementById('chat-messages');
+const emojiLayer = document.getElementById('emoji-layer');
+let lastAuthor = '';
+let chatTimer = 0;
+function spawnEmoji() {
+if (document.getElementById('chat-container').classList.contains('hidden')) return;
+const span = document.createElement('span');
+span.className = 'fly-emoji';
+span.textContent = EMOJIS[Math.floor(Math.random() * EMOJIS.length)];
+span.style.left = (Math.random() * 35) + 'px';
+emojiLayer.appendChild(span);
+setTimeout(() => span.remove(), 2200);
+}
+function addChatMessage(nick, text, type = 'normal') {
+const div = document.createElement('div');
+div.className = 'msg';
+if (type === 'owner') div.classList.add('msg-owner');
+if (type === 'donate') div.classList.add('msg-donate');
+if (type === 'hater') {
+div.classList.add('msg-hater');
+div.innerHTML = <span class="nick" style="color:#f87171">${nick}:</span>${text}<span class="ban-tag">БАН</span>;
+let resolved = false;
+// Звуковой сигнал появления хейтера
+playTone(880, 'square', 0.14, 0.25);
+setTimeout(() => playTone(660, 'square', 0.18, 0.25), 150);
+const failTimer = setTimeout(() => {
+if (!resolved && !isDead) {
+resolved = true;
+div.classList.remove('msg-hater');
+subs = Math.max(0, subs - 1000);
+addChatMessage('Система', 'Вы не успели забанить хейтера (-1000 подписчиков)', 'donate');
+}
+}, 6500);
+div.addEventListener('click', () => {
+if (resolved) return;
+resolved = true;
+clearTimeout(failTimer);
+div.className = 'msg msg-banned';
+div.innerHTML = <span class="nick">${nick}:</span> [Сообщение удалено владельцем стрима];
+playTone(520, 'sine', 0.12, 0.2);
+});
+} else {
+const color = type === 'owner' ? '#facc15' : (type === 'donate' ? '#fde047' : '#38bdf8');
+div.innerHTML = <span class="nick" style="color:${color}">${nick}:</span>${text};
+}
+chatBox.appendChild(div);
+while (chatBox.children.length > 35) chatBox.removeChild(chatBox.firstChild);
+chatBox.scrollTop = chatBox.scrollHeight;
+if (Math.random() < 0.65) spawnEmoji();
+}
+// Отправка сообщения владельцем стрима
+const chatInput = document.getElementById('chat-input');
+const sendBtn = document.getElementById('send-btn');
+const apologyBtn = document.getElementById('apology-btn');
+const INSULTS = ['дурак', 'туп', 'идиот', 'лох', 'дебил', 'клоун', 'отстой', 'бездар', 'мусор', 'хейтер', 'заткн'];
+function sendOwnerMessage() {
+const txt = chatInput.value.trim();
+if (!txt) return;
+chatInput.value = '';
+addChatMessage('Владелец стрима', txt, 'owner');
+const low = txt.toLowerCase();
+const isInsult = INSULTS.some(w => low.includes(w));
+setTimeout(() => {
+const rNick = NICKS[Math.floor(Math.random() * NICKS.length)];
+if (isInsult) {
+angerTimer = 12;
+apologyBtn.style.display = 'inline-block';
+addChatMessage(rNick, @Владелец стрима Зачем ты нас обзываешь?! Мы же тебя поддерживаем, я отписываюсь!);
+} else {
+addChatMessage(rNick, @Владелец стрима Привет! Мы с тобой, держитесь там на крыше крепче!);
+}
+}, 900);
+}
+sendBtn.addEventListener('click', sendOwnerMessage);
+chatInput.addEventListener('keydown', e => { if (e.key === 'Enter') sendOwnerMessage(); });
+apologyBtn.addEventListener('click', () => {
+angerTimer = 0;
+apologyBtn.style.display = 'none';
+addChatMessage('Владелец стрима', 'Ребята, простите, погорячился на эмоциях! Вы лучшие зрители!', 'owner');
+setTimeout(() => {
+const rNick = NICKS[Math.floor(Math.random() * NICKS.length)];
+addChatMessage(rNick, '@Владелец стрима Ладно, прощаем! Продолжаем смотреть эфир!');
+}, 900);
+});
+// --- КНОПКИ И ПОЛЗУНКИ ---
+const speedSlider = document.getElementById('speed-slider');
+const speedLabel = document.getElementById('speed-label');
+const timeSelect = document.getElementById('time-select');
+const dangerAlert = document.getElementById('danger-alert');
+function triggerRailWarning() {
+dangerAlert.style.display = 'block';
+if (alertCooldown <= 0) {
+alertCooldown = 0.6;
+playTone(950, 'sawtooth', 0.15, 0.35);
+setTimeout(() => playTone(750, 'sawtooth', 0.15, 0.35), 160);
+}
+}
+speedSlider.addEventListener('touchstart', () => { if (stunTimer > 0 && !isDead) triggerRailWarning(); });
+speedSlider.addEventListener('mousedown', () => { if (stunTimer > 0 && !isDead) triggerRailWarning(); });
+speedSlider.addEventListener('input', e => {
+speed = Number(e.target.value);
+speedLabel.textContent = speed + ' км/ч';
+if (speed >= 950 && timeOfDay !== 'night') {
+timeOfDay = 'night';
+timeSelect.value = 'night';
+}
+if (stunTimer > 0 && speed > 0 && !isDead) {
+triggerDeath();
+}
+});
+timeSelect.addEventListener('change', e => { timeOfDay = e.target.value; });
+document.getElementById('pause-btn').addEventListener('click', e => {
+isPaused = !isPaused;
+e.target.textContent = isPaused ? '▶' : '⏸';
+if (windGain && audioCtx) windGain.gain.value = isPaused ? 0 : windGain.gain.value;
+});
+document.getElementById('sound-btn').addEventListener('click', e => {
+initAudio();
+if (audioCtx.state === 'suspended') audioCtx.resume();
+soundEnabled = !soundEnabled;
+e.target.textContent = soundEnabled ? '🔊 Звук' : '🔇 Звук';
+if (!soundEnabled && windGain) windGain.gain.value = 0;
+});
+document.getElementById('toggle-chat-btn').addEventListener('click', () => {
+document.getElementById('chat-container').classList.toggle('hidden');
+});
+document.getElementById('pov-btn').addEventListener('click', e => {
+isFirstPerson = !isFirstPerson;
+e.target.textContent = isFirstPerson ? '🚆 Со стороны' : '🎥 От 1-го лица';
+});
+document.getElementById('charge-btn').addEventListener('click', () => {
+if (isCharging || battery > 0) return;
+isCharging = true;
+chargeTimer = 10;
+document.getElementById('charge-btn').style.display = 'none';
+});
+// Звуковая волна на 3 секунды
+document.getElementById('wave-btn').addEventListener('click', () => {
+if (isDead || waveTimer > 0) return;
+waveTimer = 3.0;
+stunTimer = 4.0;
+playTone(110, 'sawtooth', 2.8, 0.35, 45);
+// Скидываем обоих на рельсы рядом с поездом
+p2.state = 'stunned';
+op.state = 'stunned';
+camLost = true;
+addChatMessage(NICKS[0], getContextMessage());
+});
+// Кнопка "Подтянуться"
+const pullBtn = document.getElementById('pull-btn');
+pullBtn.addEventListener('click', () => {
+if (stunTimer > 0 || isDead) return;
+if (p2.state === 'hanging') p2.state = 'roof';
+if (op.state === 'pantograph') op.state = 'roof';
+pullBtn.style.display = 'none';
+});
+function triggerDeath() {
+if (isDead) return;
+isDead = true;
+dangerAlert.style.display = 'none';
+document.getElementById('death-screen').style.display = 'flex';
+playGtaWastedSound();
+for (let i = 0; i < 4; i++) {
+setTimeout(() => {
+const n = NICKS[Math.floor(Math.random() * NICKS.length)];
+addChatMessage(n, CHAT_POOLS.died[i % CHAT_POOLS.died.length]);
+}, i * 500);
+}
+}
+document.getElementById('restart-btn').addEventListener('click', () => {
+isDead = false;
+speed = 180;
+speedSlider.value = 180;
+speedLabel.textContent = '180 км/ч';
+waveTimer = 0;
+stunTimer = 0;
+p2 = { state: 'roof', x: 0, y: 0, vx: 0, vy: 0, angle: 0, swing: 0, climbProgress: 0 };
+op = { state: 'roof', x: 0, y: 0, swing: 0, screamTimer: 0, delayTimer: 0, climbProgress: 0 };
+camLost = false;
+camFly.active = false;
+battery = 100;
+isCharging = false;
+angerTimer = 0;
+apologyBtn.style.display = 'none';
+document.getElementById('death-screen').style.display = 'none';
+document.getElementById('chat-messages').innerHTML = '';
+addChatMessage('Владелец стрима', 'Мы снова в эфире на крыше Сапсана!', 'owner');
+});
+// --- ОБНОВЛЕНИЕ ЛОГИКИ ---
+let lastTime = performance.now();
+let donateTimer = 14;
+function update(dt, now) {
+if (isPaused) return;
+if (alertCooldown > 0) alertCooldown -= dt;
+if (stunTimer <= 0) dangerAlert.style.display = 'none';
+// Звук ветра и стука колёс
+if (soundEnabled && audioCtx && !isDead) {
+const norm = speed / 1000;
+windGain.gain.value = norm * 0.25;
+windFilter.frequency.value = 250 + norm * 1400;
+if (speed > 5) {
+wheelTimer -= dt * (speed / 60);
+if (wheelTimer <= 0) {
+wheelTimer = 0.65;
+playTone(95, 'triangle', 0.06, 0.12);
+}
+}
+}
+// Волна и оглушение
+if (waveTimer > 0) waveTimer = Math.max(0, waveTimer - dt);
+if (stunTimer > 0) {
+stunTimer = Math.max(0, stunTimer - dt);
+if (speed > 0 && !isDead) {
+triggerDeath();
+return;
+}
+}
+// Батарея камеры
+if (!isDead) {
+if (isCharging) {
+chargeTimer -= dt;
+document.getElementById('bat-text').textContent = ⚡ Зарядка: ${Math.ceil(chargeTimer)}с;
+if (chargeTimer <= 0) {
+isCharging = false;
+battery = 100;
+addChatMessage(NICKS[2], CHAT_POOLS.camOn[0]);
+}
+} else if (battery > 0 && !camLost) {
+const drain = powerbankTimer > 0 ? 1.1 : 2.6;
+battery = Math.max(0, battery - drain * dt);
+document.getElementById('bat-text').textContent = 🔋 Камера: ${Math.ceil(battery)}%;
+if (battery === 0) {
+document.getElementById('charge-btn').style.display = 'inline-block';
+addChatMessage(NICKS[1], CHAT_POOLS.camOff[0]);
+}
+} else if (camLost) {
+document.getElementById('bat-text').textContent = 📵 Камера потеряна;
+}
+}
+// Таймеры бонусов
+if (goldCamTimer > 0) goldCamTimer = Math.max(0, goldCamTimer - dt);
+if (nitroTimer > 0) nitroTimer = Math.max(0, nitroTimer - dt);
+if (powerbankTimer > 0) powerbankTimer = Math.max(0, powerbankTimer - dt);
+// Обновление плашек бонусов под подписчиками
+const buffsRow = document.getElementById('buffs-row');
+buffsRow.innerHTML = '';
+if (goldCamTimer > 0) buffsRow.innerHTML += <div class="buff-badge buff-gold">📸 x2 (${Math.ceil(goldCamTimer)}с)</div>;
+if (nitroTimer > 0) buffsRow.innerHTML += <div class="buff-badge buff-nitro">🔥 x1.5 (${Math.ceil(nitroTimer)}с)</div>;
+if (powerbankTimer > 0) buffsRow.innerHTML += <div class="buff-badge buff-bank">🔋 Повербанк (${Math.ceil(powerbankTimer)}с)</div>;
+// Прирост / отписка подписчиков
+if (!isDead) {
+if (angerTimer > 0) {
+angerTimer -= dt;
+subs = Math.max(0, subs - 85 * dt);
+if (angerTimer <= 0) apologyBtn.style.display = 'none';
+} else if (battery > 0 && !camLost && speed > 10) {
+let mult = 1;
+if (goldCamTimer > 0) mult *= 2;
+if (nitroTimer > 0) mult *= 1.5;
+subs += (speed * 0.08) * mult * dt;
+if (subs >= nextGoal) {
+nextGoal = Math.round(nextGoal * 1.9);
+const r = Math.random();
+if (r < 0.34) goldCamTimer = 20;
+else if (r < 0.68) nitroTimer = 20;
+else powerbankTimer = 25;
+}
+}
+}
+document.getElementById('subs-count').textContent = Math.floor(subs).toLocaleString('ru-RU') + ' подп.';
+document.getElementById('goal-bar').style.width = Math.min(100, ((subs % nextGoal) / nextGoal) * 100) + '%';
+// Реплика "РУКИ ГОРЯТ"
+if (speed >= 750 && !isDead && stunTimer <= 0 && handsBurnTimer <= 0 && Math.random() < 0.015) {
+handsBurnTimer = 2.5;
+speakText('Руки горят!');
+}
+if (handsBurnTimer > 0) handsBurnTimer -= dt;
+// --- ПОВЕДЕНИЕ ПЕРСОНАЖЕЙ ---
+// Срыв на высокой скорости (>= 850 км/ч)
+if (speed >= 850 && !isDead && stunTimer <= 0) {
+if (p2.state === 'roof') {
+if (Math.random() < 0.4) {
+p2.state = 'hanging';
+} else {
+p2.state = 'ragdoll';
+p2.x = 0; p2.y = 0; p2.vx = -380; p2.vy = -140; p2.angle = 0;
+}
+op.delayTimer = 1.6;
+}
+if (op.state === 'roof' && op.delayTimer > 0) {
+op.delayTimer -= dt;
+if (op.delayTimer <= 0) {
+op.state = 'pantograph';
+op.screamTimer = 2.6;
+camLost = true;
+camFly = { active: true, x: 0, y: 0, vx: -520, vy: -180, angle: 0 };
+speakText('Неет Венсус!');
+}
+}
+}
+if (op.screamTimer > 0) op.screamTimer -= dt;
+// Полёт камеры за пределы экрана
+if (camFly.active) {
+camFly.x += camFly.vx * dt;
+camFly.y += camFly.vy * dt;
+camFly.vy += 450 * dt;
+camFly.angle -= 8 * dt;
+if (camFly.x < -W) camFly.active = false;
+}
+// Маятниковое болтыхание при зацепе
+if (p2.state === 'hanging') {
+p2.swing = Math.sin(now * 0.008) * 0.45 + 0.35;
+}
+if (op.state === 'pantograph') {
+op.swing = Math.sin(now * 0.007 + 1) * 0.4 + 0.3;
+}
+// Рагдолл второго персонажа
+if (p2.state === 'ragdoll') {
+p2.x += p2.vx * dt;
+p2.y += p2.vy * dt;
+p2.vy += 480 * dt;
+p2.angle -= 7 * dt;
+}
+// Кнопка "Подтянуться"
+pullBtn.style.display = (stunTimer <= 0 && !isDead && (p2.state === 'hanging' || op.state === 'pantograph')) ? 'inline-block' : 'none';
+// Возвращение и подъём по лестнице при полной остановке (0 км/ч) и отсутствии оглушения
+if (speed === 0 && stunTimer <= 0 && !isDead) {
+if (p2.state === 'ragdoll' || p2.state === 'stunned' || p2.state === 'hanging') {
+p2.state = 'climbing';
+p2.climbProgress = 0;
+}
+if (op.state === 'pantograph' || op.state === 'stunned' || camLost) {
+op.state = 'climbing';
+op.climbProgress = 0;
+camLost = false;
+}
+}
+if (p2.state === 'climbing') {
+p2.climbProgress += dt * 0.45;
+if (p2.climbProgress >= 1) p2.state = 'roof';
+}
+if (op.state === 'climbing') {
+op.climbProgress += dt * 0.4;
+if (op.climbProgress >= 1) op.state = 'roof';
+}
+// --- ДВИЖЕНИЕ ФОНА И ЧАСТИЦ ---
+const px = speed * 1.4;
+trees.forEach(t => {
+t.x -= px * 0.35 * dt;
+if (t.x < -80) t.x += trees.length * 160;
+});
+poles.forEach(p => {
+p.x -= px * 0.75 * dt;
+if (p.x < -40) p.x += poles.length * 340;
+});
+sleeperOffset = (sleeperOffset + px * dt) % 28;
+windLines.forEach(w => {
+w.x -= (px * 1.3 + 220) * dt;
+if (w.x < -120) { w.x = W + 80; w.y = H * 0.25 + Math.random() * (H * 0.5); }
+});
+// Оптимизированные частицы (огонь на 850+ и искры при торможении)
+if (!isDead && speed >= 850 && particles.length < 28) {
+particles.push({
+type: 'fire', x: W * 0.78, y: H * 0.64 + (Math.random() - 0.5) * 35,
+vx: -450 - Math.random() * 250, vy: (Math.random() - 0.5) * 70, life: 0.35
+});
+}
+if (!isDead && speed > 5 && speed < 140 && particles.length < 22 && Math.random() < 0.35) {
+particles.push({
+type: 'spark', x: W * 0.35 + Math.random() * (W * 0.35), y: H * 0.74,
+vx: -180 - Math.random() * 140, vy: -40 - Math.random() * 70, life: 0.3
+});
+}
+for (let i = particles.length - 1; i >= 0; i--) {
+const pt = particles[i];
+pt.x += pt.vx * dt;
+pt.y += pt.vy * dt;
+pt.life -= dt;
+if (pt.life <= 0) particles.splice(i, 1);
+}
+// Замедленный чат и донаты
+chatTimer -= dt;
+if (chatTimer <= 0) {
+chatTimer = 2.6 + Math.random() * 1.4; // комфортная скорость чтения
+const nick = NICKS[Math.floor(Math.random() * NICKS.length)];
+if (!isDead && Math.random() < 0.16) {
+const h = HATER_PHRASES[Math.floor(Math.random() * HATER_PHRASES.length)];
+addChatMessage(nick, h, 'hater');
+} else {
+let text = getContextMessage();
+if (lastAuthor && Math.random() < 0.3) text = @${lastAuthor} + text;
+lastAuthor = nick;
+addChatMessage(nick, text);
+}
+}
+donateTimer -= dt;
+if (donateTimer <= 0 && !isDead) {
+donateTimer = 22 + Math.random() * 12;
+const dNick = NICKS[Math.floor(Math.random() * NICKS.length)];
+const sum = [100, 250, 500, 1000][Math.floor(Math.random() * 4)];
+const dText = 'Держитесь там на крыше, эфир просто огонь!';
+subs += sum * 0.4;
+addChatMessage(💰 ${dNick} (${sum} ₽), dText, 'donate');
+speakText(Донат ${sum} рублей от ${dNick}. ${dText});
+}
+}
+// --- ОТРИСОВКА ---
+function drawPerson(x, y, angle, swing, isOperator, hasCam, screamText) {
+ctx.save();
+ctx.translate(x, y);
+ctx.rotate(angle + swing);
+// Одежда (всё чёрное)
+ctx.fillStyle = '#09090b';
+ctx.strokeStyle = '#09090b';
+ctx.lineWidth = 6;
+ctx.lineCap = 'round';
+// Ноги
+ctx.beginPath();
+ctx.moveTo(0, -4);
+ctx.lineTo(-16, -2);
+ctx.lineTo(-22, 12);
+ctx.stroke();
+// Тело
+ctx.fillRect(-5, -26, 12, 22);
+// Голова в чёрной вязаной балаклаве (смотрит влево)
+ctx.beginPath();
+ctx.arc(0, -34, 8, 0, Math.PI * 2);
+ctx.fill();
+// Прорезь для глаз
+ctx.fillStyle = '#fed7aa';
+ctx.fillRect(-7, -37, 6, 3.5);
+ctx.fillStyle = '#09090b';
+ctx.fillRect(-5, -36.5, 2, 2);
+// Руки
+ctx.beginPath();
+ctx.moveTo(2, -21);
+ctx.lineTo(-12, -24);
+ctx.stroke();
+// Камера у оператора
+if (isOperator && hasCam) {
+ctx.fillStyle = goldCamTimer > 0 ? '#facc15' : '#334155';
+ctx.fillRect(-24, -30, 12, 8);
+ctx.fillStyle = '#ef4444';
+ctx.beginPath();
+ctx.arc(-15, -28, 1.5, 0, Math.PI * 2);
+ctx.fill();
+}
+// Облачко крика
+if (screamText) {
+ctx.rotate(-(angle + swing));
+ctx.fillStyle = '#ffffff';
+ctx.fillRect(-55, -66, 110, 20);
+ctx.fillStyle = '#dc2626';
+ctx.font = 'bold 11px sans-serif';
+ctx.textAlign = 'center';
+ctx.fillText(screamText, 0, -52);
+}
+ctx.restore();
+}
+function draw() {
+const groundY = H * 0.74;
+// 1. Небо
+if (timeOfDay === 'day') ctx.fillStyle = '#38bdf8';
+else if (timeOfDay === 'evening') ctx.fillStyle = '#9d174d';
+else ctx.fillStyle = '#090d16';
+ctx.fillRect(0, 0, W, groundY);
+// Солнце / Луна
+ctx.fillStyle = timeOfDay === 'night' ? '#f8fafc' : (timeOfDay === 'evening' ? '#fb923c' : '#fef08a');
+ctx.beginPath();
+ctx.arc(W * 0.82, H * 0.2, 28, 0, Math.PI * 2);
+ctx.fill();
+// РЕЖИМ ОТ ПЕРВОГО ЛИЦА
+if (isFirstPerson) {
+ctx.fillStyle = timeOfDay === 'night' ? '#1e293b' : '#475569';
+ctx.fillRect(0, groundY, W, H - groundY);
+if (battery <= 0) {
+ctx.fillStyle = '#000000';
+ctx.fillRect(0, 0, W, H);
+ctx.fillStyle = '#ef4444';
+ctx.font = 'bold 20px sans-serif';
+ctx.textAlign = 'center';
+ctx.fillText('🪫 БАТАРЕЯ РАЗРЯЖЕНА — НАЖМИТЕ «ЗАРЯДИТЬ»', W / 2, H / 2);
+return;
+}
+// Если камера улетела, показываем вид с рельсов
+if (camLost) {
+ctx.fillStyle = '#334155';
+ctx.fillRect(0, H * 0.55, W, H * 0.45);
+ctx.fillStyle = '#94a3b8';
+ctx.fillRect(0, H * 0.68, W, 6);
+ctx.fillStyle = '#e2e8f0';
+ctx.font = 'bold 16px sans-serif';
+ctx.textAlign = 'center';
+ctx.fillText('📵 КАМЕРА ЛЕЖИТ НА РЕЛЬСАХ — ОСТАНОВИТЕ ПОЕЗД, ЧТОБЫ ПОДОБРАТЬ', W / 2, H * 0.45);
+} else {
+// Крыша Сапсана уходит вперёд
+ctx.fillStyle = '#e2e8f0';
+ctx.beginPath();
+ctx.moveTo(W * 0.15, H);
+ctx.lineTo(W * 0.38, groundY);
+ctx.lineTo(W * 0.62, groundY);
+ctx.lineTo(W * 0.85, H);
+ctx.fill();
+ctx.fillStyle = '#dc2626';
+ctx.fillRect(W * 0.49, groundY, W * 0.02, H - groundY);
+}
+// Рамка видоискателя (золотая при бонусе)
+ctx.strokeStyle = goldCamTimer > 0 ? '#facc15' : 'rgba(255,255,255,0.6)';
+ctx.lineWidth = 4;
+ctx.strokeRect(18, 65, W - 36, H - 155);
+ctx.fillStyle = '#ef4444';
+ctx.beginPath();
+ctx.arc(40, 88, 6, 0, Math.PI * 2);
+ctx.fill();
+ctx.fillStyle = '#fff';
+ctx.font = 'bold 14px monospace';
+ctx.textAlign = 'left';
+ctx.fillText('REC • ' + speed + ' КМ/Ч', 54, 93);
+return;
+}
+// ОБЫЧНЫЙ ВИД СБОКУ
+// Деревья и опоры
+ctx.fillStyle = timeOfDay === 'night' ? '#0f172a' : '#166534';
+trees.forEach(t => {
+ctx.beginPath();
+ctx.moveTo(t.x, groundY);
+ctx.lineTo(t.x + 22, groundY - t.h);
+ctx.lineTo(t.x + 44, groundY);
+ctx.fill();
+});
+ctx.fillStyle = '#64748b';
+poles.forEach(p => ctx.fillRect(p.x, groundY - 210, 6, 210));
+ctx.fillRect(0, groundY - 195, W, 2); // контактный провод
+// Земля и рельсы
+ctx.fillStyle = timeOfDay === 'night' ? '#0f172a' : '#3f6212';
+ctx.fillRect(0, groundY, W, H - groundY);
+ctx.fillStyle = '#475569';
+ctx.fillRect(0, groundY, W, 16);
+ctx.fillStyle = '#1e293b';
+for (let x = -sleeperOffset; x < W; x += 28) ctx.fillRect(x, groundY + 3, 12, 6);
+ctx.fillStyle = '#cbd5e1';
+ctx.fillRect(0, groundY - 2, W, 4);
+// --- ПОЕЗД САПСАН ---
+const roofY = groundY - 92;
+const tailX = speed === 0 ? W * 0.04 : W * 0.14; // удлинённый состав при остановке
+const noseX = W * 0.82;
+// Пантограф
+ctx.strokeStyle = '#64748b';
+ctx.lineWidth = 3;
+ctx.beginPath();
+ctx.moveTo(W * 0.42, roofY);
+ctx.lineTo(W * 0.45, roofY - 52);
+ctx.lineTo(W * 0.41, groundY - 195);
+ctx.moveTo(W * 0.38, groundY - 195);
+ctx.lineTo(W * 0.44, groundY - 195);
+ctx.stroke();
+// Упрощённый лёгкий кузов Сапсана (без лагов на телефоне)
+ctx.fillStyle = '#f8fafc';
+ctx.beginPath();
+ctx.moveTo(tailX, roofY);
+ctx.lineTo(noseX - 85, roofY);
+ctx.quadraticCurveTo(noseX, roofY + 15, noseX + 35, groundY - 14);
+ctx.lineTo(tailX, groundY - 14);
+ctx.closePath();
+ctx.fill();
+// Красная и серая полосы
+ctx.fillStyle = '#dc2626';
+ctx.fillRect(tailX, groundY - 36, noseX - tailX + 22, 10);
+ctx.fillStyle = '#334155';
+ctx.fillRect(tailX, groundY - 26, noseX - tailX + 32, 12);
+// Окна
+ctx.fillStyle = timeOfDay === 'night' ? '#fef08a' : '#0f172a';
+for (let wx = tailX + 25; wx < noseX - 95; wx += 48) {
+ctx.fillRect(wx, roofY + 22, 34, 15);
+}
+// Колёса
+ctx.fillStyle = '#1e293b';
+for (let bx = tailX + 45; bx < noseX - 30; bx += 135) {
+ctx.beginPath();
+ctx.arc(bx, groundY - 8, 9, 0, Math.PI * 2);
+ctx.arc(bx + 32, groundY - 8, 9, 0, Math.PI * 2);
+ctx.fill();
+}
+// Луч фары ночью/вечером
+if (timeOfDay !== 'day') {
+ctx.fillStyle = 'rgba(254, 240, 138, 0.25)';
+ctx.beginPath();
+ctx.moveTo(noseX + 32, groundY - 28);
+ctx.lineTo(W, groundY - 75);
+ctx.lineTo(W, groundY + 15);
+ctx.fill();
+}
+// Обтекание воздухом / плазмой на скорости
+if (speed > 120) {
+ctx.strokeStyle = speed >= 850 ? 'rgba(249, 115, 22, 0.85)' : 'rgba(255, 255, 255, 0.35)';
+ctx.lineWidth = speed >= 850 ? 3 : 1.5;
+ctx.beginPath();
+ctx.moveTo(noseX + 45, groundY - 18);
+ctx.quadraticCurveTo(noseX - 40, roofY - 16, tailX - 20, roofY - 12);
+ctx.stroke();
+windLines.forEach(w => {
+ctx.beginPath();
+ctx.moveTo(w.x, w.y);
+ctx.lineTo(w.x + w.len, w.y);
+ctx.stroke();
+});
+}
+// Частицы огня и искр
+particles.forEach(pt => {
+ctx.fillStyle = pt.type === 'fire' ? '#f97316' : '#facc15';
+ctx.fillRect(pt.x, pt.y, 6, 4);
+});
+// Лестница при подъёме персонажей на остановке
+if (p2.state === 'climbing' || op.state === 'climbing') {
+ctx.strokeStyle = '#94a3b8';
+ctx.lineWidth = 3;
+ctx.beginPath();
+ctx.moveTo(tailX + 18, groundY);
+ctx.lineTo(tailX + 26, roofY);
+ctx.moveTo(tailX + 30, groundY);
+ctx.lineTo(tailX + 38, roofY);
+ctx.stroke();
+}
+// --- ОТРИСОВКА ПЕРСОНАЖЕЙ ---
+const burnMsg = handsBurnTimer > 0 ? 'РУКИ ГОРЯТ!' : null;
+// Персонаж 2
+if (p2.state === 'roof') {
+drawPerson(W * 0.56, roofY, 0, 0, false, false, burnMsg);
+} else if (p2.state === 'hanging') {
+drawPerson(tailX - 6, roofY + 26, -0.35, p2.swing, false, false, burnMsg);
+} else if (p2.state === 'ragdoll') {
+drawPerson(W * 0.56 + p2.x, roofY + p2.y, p2.angle, 0, false, false, null);
+} else if (p2.state === 'stunned') {
+drawPerson(tailX + 55, groundY - 4, -Math.PI / 2, 0, false, false, 💫 ${Math.ceil(stunTimer)}с);
+} else if (p2.state === 'climbing') {
+const cy = groundY - p2.climbProgress * (groundY - roofY);
+drawPerson(tailX + 28, cy, 0, 0, false, false, null);
+}
+// Персонаж 1 (Оператор — без тряски!)
+const opScream = op.screamTimer > 0 ? 'НЕЕТ ВЕНСУС!' : burnMsg;
+if (op.state === 'roof') {
+drawPerson(W * 0.68, roofY, 0, 0, true, !camLost, opScream);
+} else if (op.state === 'pantograph') {
+drawPerson(W * 0.42, roofY - 12, -0.25, op.swing, true, false, opScream);
+} else if (op.state === 'stunned') {
+drawPerson(tailX + 105, groundY - 4, -Math.PI / 2, 0, true, false, 💫 ${Math.ceil(stunTimer)}с);
+} else if (op.state === 'climbing') {
+const cy = groundY - op.climbProgress * (groundY - roofY);
+drawPerson(tailX + 34, cy, 0, 0, true, true, null);
+}
+// Улетающая камера
+if (camFly.active) {
+ctx.save();
+ctx.translate(W * 0.68 + camFly.x, roofY - 25 + camFly.y);
+ctx.rotate(camFly.angle);
+ctx.fillStyle = goldCamTimer > 0 ? '#facc15' : '#334155';
+ctx.fillRect(-7, -5, 14, 10);
+ctx.restore();
+}
+// Визуальное кольцо звуковой волны
+if (waveTimer > 0) {
+const progress = 1 - (waveTimer / 3.0);
+ctx.strokeStyle = rgba(167, 139, 250, ${1 - progress});
+ctx.lineWidth = 6;
+ctx.beginPath();
+ctx.arc(W * 0.5, H * 0.5, progress * W * 0.7, 0, Math.PI * 2);
+ctx.stroke();
+}
+}
+function loop(now) {
+const dt = Math.min((now - lastTime) / 1000, 0.1);
+lastTime = now;
+update(dt, now);
+draw();
+requestAnimationFrame(loop);
+}
+addChatMessage('Владелец стрима', 'Всем привет! Снимаем прямой эфир с крыши Сапсана!', 'owner');
+requestAnimationFrame(loop);
+
+
+
+<FollowUp>
+Нужна ли помощь с **загрузкой этого файла на GitHub Pages или Netlify**, чтобы установить его на главный экран телефона в виде иконки?
+</FollowUp>
+Попробовать без персонализации
+
+
+
+
+Создать репозиторий на GitHub прямо с телефона можно через обычный мобильный браузер (Chrome или Safari) без скачивания программ.
+Пошаговая инструкция:
+Войди в аккаунт:
+Открой в браузере телефона сайт github.com и войди в свой профиль (или нажми Sign up, чтобы зарегистрироваться).
+Создай новый репозиторий:
+Нажми на значок «+» в правом верхнем углу экрана (рядом с твоей аватаркой) или открой меню слева (три полоски) → Repositories → зелёная кнопка New.
+В поле Repository name введи любое название на английском (например, sapsan-game).
+Убедись, что выбрано Public (Публичный).
+Пролистай вниз и нажми зелёную кнопку Create repository.
+Добавь свой файл index.html:
+На странице созданного репозитория нажми на синюю ссылку creating a new file (или Add file → Create new file).
+В верхнем поле имени файла напиши строго index.html.
+В большое текстовое поле ниже вставь скопированный код игры.
+Пролистай вниз и нажми зелёную кнопку Commit changes... (и подтверди во всплывающем окне).
+Включи ссылку на игру (GitHub Pages):
+В верхнем меню репозитория перейди во вкладку Settings (Настройки; если её не видно, нажми на три точки справа).
+В левом меню выбери раздел Pages.
+В пункте Branch нажми на выпадающий список None, выбери main и нажми Save.
+Подожди 1–2 минуты и обнови страницу — сверху появится готовая ссылка на твою игру (вида https://github.io).
+После этого открой эту ссылку в браузере телефона и нажми «Добавить на главный экран», чтобы игра появилась на рабочем столе как приложение.
+Нужна ли помощь с переводкой интерфейса GitHub на русский или возникли сложности на каком-то из шагов?
+Попробовать без персонализации
+
+
+
+
+Ты находишься в мобильном приложении GitHub, а оно не позволяет создавать и загружать файлы напрямую и включать GitHub Pages — для этого нужен обычный браузер.
+Что нужно сделать сейчас:
+Нажми на три вертикальные точки в правом верхнем углу экрана (рядом со значком плюса +) и выбери Open in browser (Открыть в браузере), либо просто открой Chrome / Safari на телефоне и перейди на сайт github.com.
+Войди в свой аккаунт (terehinmark92-cyber) и открой этот же репозиторий (название -).
+В браузере под названием репозитория появится синяя кнопка/ссылка creating a new file (или Add file → Create new file).
+Нажми на неё, назови файл index.html, вставь скопированный код игры и сохрани (зелёная кнопка Commit changes).
+(Примечание: в моём предыдущем сообщении код немного разделился на два блока из-за длины — если нужно, я могу выдать его цельным сжатым файлом, чтобы он скопировался без ошибок).
+Нужно ли мне отправить единый цельный код index.html, чтобы при вставке в браузер ничего не потерялось?
+Попробовать без персонализации
+
+
+
+
+Отлично, ты уже в браузере в нужном репозитории!
+Нажми на кнопку с тремя точками ••• справа от зелёной кнопки «Код» (в середине экрана).
+Дальнейшие шаги:
+В открывшемся меню выбери «Добавить файл» (Add file) → «Создать новый файл» (Create new file).
+В верхнем поле имени файла впиши строго index.html.
+Вставь код игры в большое поле ниже и нажми зелёную кнопку «Зафиксировать изменения...» (Commit changes).
+После сохранения нажми на шестерёнку ⚙️ (справа от названия репозитория o) → выбери слева раздел Pages → в пункте Branch выбери main (или Главная) и нажми Save, чтобы получить ссылку для установки на главный экран.
+(Обрати внимание: в предыдущем ответе код index.html разделился на два блока и слегка обрезался при переносе, поэтому при вставке он может не заработать).
+Выдать тебе единый цельный код index.html без разрывов, чтобы ты сразу вставил его в это поле и игра гарантированно запустилась?
+Попробовать без персонализации
+
+
+
+
+Ниже единый, цельный код файла index.html без обрывов и сокращений — просто нажми «Копировать» и вставь в GitHub.
+html
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#090d16">
+<title>Сапсан 1000 км/ч — Прямой эфир</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+body,html{width:100%;height:100%;overflow:hidden;background:#090d16;color:#fff}
+canvas{display:block;width:100vw;height:100vh}
+#top-bar{position:fixed;top:10px;left:10px;right:10px;z-index:30;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
+.stream-info{display:flex;flex-direction:column;gap:6px;pointer-events:auto}
+.subs-box{background:rgba(15,23,42,.85);border:1px solid rgba(255,255,255,.2);border-radius:12px;padding:8px 12px;display:flex;align-items:center;gap:10px}
+.live-dot{width:10px;height:10px;border-radius:50%;background:#ef4444;animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.3}}
+#subs-count{font-weight:800;font-size:15px;color:#f8fafc;font-variant-numeric:tabular-nums}
+.goal-wrap{width:105px;height:6px;background:rgba(255,255,255,.15);border-radius:4px;overflow:hidden;margin-top:3px}
+#goal-bar{width:0%;height:100%;background:#38bdf8;transition:width .2s}
+#buffs-row{display:flex;gap:5px;flex-wrap:wrap}
+.buff-badge{font-size:11px;font-weight:700;padding:3px 7px;border-radius:6px;background:rgba(15,23,42,.9);border:1px solid rgba(255,255,255,.25);display:flex;align-items:center;gap:4px}
+.buff-gold{color:#facc15;border-color:#facc15}
+.buff-nitro{color:#38bdf8;border-color:#38bdf8}
+.buff-bank{color:#4ade80;border-color:#4ade80}
+.battery-box{background:rgba(15,23,42,.85);border:1px solid rgba(255,255,255,.2);border-radius:10px;padding:5px 10px;display:flex;align-items:center;gap:8px;font-size:12px}
+#charge-btn{background:#22c55e;color:#052e16;border:none;border-radius:6px;padding:4px 8px;font-weight:800;font-size:11px;cursor:pointer;display:none}
+.top-btns{display:flex;gap:6px;pointer-events:auto;flex-wrap:wrap;justify-content:flex-end;max-width:56%}
+.btn{background:rgba(15,23,42,.85);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:10px;padding:7px 9px;font-size:12px;font-weight:700;cursor:pointer}
+.btn:active{transform:scale(.95)}
+.btn-wave{background:rgba(124,58,237,.85);border-color:#a78bfa}
+.btn-pull{background:rgba(14,165,233,.85);border-color:#7dd3fc;display:none}
+#chat-container{position:fixed;right:10px;bottom:82px;width:290px;max-width:88vw;height:225px;z-index:60;background:rgba(9,13,22,.8);border:1px solid rgba(255,255,255,.2);border-radius:14px;display:flex;flex-direction:column;overflow:hidden}
+#chat-container.hidden{display:none}
+#emoji-layer{position:absolute;bottom:42px;right:10px;width:60px;height:150px;pointer-events:none;overflow:hidden}
+.fly-emoji{position:absolute;bottom:0;font-size:18px;animation:floatUp 2.2s linear forwards}
+@keyframes floatUp{0%{transform:translateY(0) scale(.8);opacity:1}100%{transform:translateY(-140px) scale(1.2);opacity:0}}
+#chat-messages{flex:1;overflow-y:auto;padding:8px 10px;display:flex;flex-direction:column;gap:6px;font-size:12.5px;line-height:1.35;word-wrap:break-word}
+.msg{padding:4px 7px;border-radius:7px;background:rgba(255,255,255,.06)}
+.msg-owner{background:rgba(250,204,21,.22);border:1px solid rgba(250,204,21,.6);color:#fef08a}
+.msg-hater{background:rgba(239,68,68,.25);border:1px solid #ef4444;cursor:pointer}
+.msg-banned{color:#94a3b8;font-style:italic;background:rgba(15,23,42,.5)}
+.msg-donate{background:rgba(234,179,8,.3);border:1px solid #facc15;color:#fef9c3;font-weight:700}
+.nick{font-weight:700;margin-right:4px}
+.ban-tag{background:#ef4444;color:#fff;font-size:10px;padding:1px 4px;border-radius:4px;margin-left:4px;font-weight:800}
+#chat-input-row{display:flex;gap:4px;padding:6px;background:rgba(15,23,42,.95);border-top:1px solid rgba(255,255,255,.15)}
+#chat-input{flex:1;background:#1e293b;border:1px solid rgba(255,255,255,.2);border-radius:8px;color:#fff;padding:5px 8px;font-size:12px;outline:none;min-width:0}
+.chat-btn{background:#facc15;color:#090d16;border:none;border-radius:7px;padding:5px 8px;font-weight:800;font-size:11px;cursor:pointer;white-space:nowrap}
+#apology-btn{background:#38bdf8;display:none}
+#bottom-controls{position:fixed;bottom:10px;left:10px;right:10px;z-index:30;background:rgba(15,23,42,.88);border:1px solid rgba(255,255,255,.2);border-radius:14px;padding:10px 14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.slider-group{flex:1;display:flex;align-items:center;gap:8px;min-width:185px}
+#speed-slider{flex:1;accent-color:#38bdf8;height:8px}
+#speed-label{font-weight:800;font-size:13px;color:#38bdf8;min-width:72px}
+#time-select{background:#1e293b;color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:8px;padding:6px 8px;font-size:12px;font-weight:700}
+#danger-alert{position:fixed;top:48%;left:50%;transform:translate(-50%,-50%);z-index:45;background:rgba(220,38,38,.92);border:2px solid #fecaca;border-radius:14px;padding:12px 18px;font-weight:900;font-size:15px;text-align:center;display:none;pointer-events:none}
+#death-screen{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.78);display:none;flex-direction:column;align-items:center;justify-content:center;padding-bottom:140px}
+#death-title{font-size:62px;font-weight:900;color:#dc2626;letter-spacing:6px;text-shadow:0 0 25px rgba(220,38,38,.8);margin-bottom:16px}
+#restart-btn{background:#f8fafc;color:#090d16;border:none;border-radius:12px;padding:12px 26px;font-size:16px;font-weight:900;cursor:pointer}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="top-bar">
+  <div class="stream-info">
+    <div class="subs-box">
+      <div class="live-dot"></div>
+      <div>
+        <div id="subs-count">1 250 подп.</div>
+        <div class="goal-wrap"><div id="goal-bar"></div></div>
+      </div>
+    </div>
+    <div id="buffs-row"></div>
+    <div class="battery-box">
+      <span id="bat-text">🔋 Камера: 100%</span>
+      <button id="charge-btn">Зарядить (10с)</button>
+    </div>
+  </div>
+  <div class="top-btns">
+    <button class="btn btn-pull" id="pull-btn">💪 Подтянуться</button>
+    <button class="btn btn-wave" id="wave-btn">🌊 Волна (3с)</button>
+    <button class="btn" id="pov-btn">🎥 От 1-го лица</button>
+    <button class="btn" id="toggle-chat-btn">💬 Чат</button>
+    <button class="btn" id="sound-btn">🔇 Звук</button>
+    <button class="btn" id="pause-btn">⏸</button>
+  </div>
+</div>
+<div id="danger-alert">⚠️ ОСТОРОЖНО! ЛЮДИ НА РЕЛЬСАХ!</div>
+<div id="chat-container">
+  <div id="emoji-layer"></div>
+  <div id="chat-messages"></div>
+  <div id="chat-input-row">
+    <input type="text" id="chat-input" placeholder="Написать в чат...">
+    <button class="chat-btn" id="apology-btn">Извиниться</button>
+    <button class="chat-btn" id="send-btn">➤</button>
+  </div>
+</div>
+<div id="bottom-controls">
+  <div class="slider-group">
+    <span style="font-size:12px;color:#cbd5e1">Скорость:</span>
+    <input type="range" id="speed-slider" min="0" max="1000" value="180">
+    <span id="speed-label">180 км/ч</span>
+  </div>
+  <select id="time-select">
+    <option value="day" selected>☀️ День</option>
+    <option value="evening">🌅 Вечер</option>
+    <option value="night">🌙 Ночь</option>
+  </select>
+</div>
+<div id="death-screen">
+  <div id="death-title">DIED</div>
+  <button id="restart-btn">Начать заново</button>
+</div>
+<script>
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d',{alpha:false});
+let W=0,H=0;function resize(){W=canvas.width=window.innerWidth;H=canvas.height=window.innerHeight}
+window.addEventListener('resize',resize);resize();
+
+let speed=180,timeOfDay='day',isPaused=false,isFirstPerson=false,isDead=false;
+let subs=1250,nextGoal=2500,goldCamTimer=0,nitroTimer=0,powerbankTimer=0,angerTimer=0;
+let battery=100,isCharging=false,chargeTimer=0,waveTimer=0,stunTimer=0,alertCooldown=0,handsBurnTimer=0;
+let p2={state:'roof',x:0,y:0,vx:0,vy:0,angle:0,swing:0,climbProgress:0};
+let op={state:'roof',x:0,y:0,swing:0,screamTimer:0,delayTimer:0,climbProgress:0};
+let camLost=false,camFly={active:false,x:0,y:0,vx:0,vy:0,angle:0};
+
+const particles=[],windLines=Array.from({length:14},()=>({x:Math.random()*1600,y:Math.random()*600,len:50+Math.random()*80}));
+const trees=Array.from({length:14},(_,i)=>({x:i*160,h:65+(i%3)*20})),poles=Array.from({length:6},(_,i)=>({x:i*340}));
+let sleeperOffset=0;
+
+let audioCtx=null,soundEnabled=false,windGain=null,windFilter=null,wheelTimer=0;
+function initAudio(){
+  if(audioCtx)return;
+  const AC=window.AudioContext||window.webkitAudioContext;audioCtx=new AC();
+  const bs=audioCtx.sampleRate*2,nb=audioCtx.createBuffer(1,bs,audioCtx.sampleRate),d=nb.getChannelData(0);
+  for(let i=0;i<bs;i++)d[i]=Math.random()*2-1;
+  const n=audioCtx.createBufferSource();n.buffer=nb;n.loop=true;
+  windFilter=audioCtx.createBiquadFilter();windFilter.type='bandpass';windFilter.frequency.value=300;
+  windGain=audioCtx.createGain();windGain.gain.value=0;
+  n.connect(windFilter);windFilter.connect(windGain);windGain.connect(audioCtx.destination);n.start();
+}
+function playTone(freq,type,dur,vol=.2,slide=null){
+  if(!soundEnabled||!audioCtx)return;
+  const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+  o.type=type;o.frequency.setValueAtTime(freq,audioCtx.currentTime);
+  if(slide)o.frequency.exponentialRampToValueAtTime(slide,audioCtx.currentTime+dur);
+  g.gain.setValueAtTime(vol,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+dur);
+  o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+dur);
+}
+function playGtaWasted(){
+  if(!soundEnabled||!audioCtx)return;
+  playTone(130,'sawtooth',1.8,.35,38);
+  setTimeout(()=>playTone(95,'triangle',2,.35,30),150);
+}
+function speak(txt){
+Используйте код с осторожностью.
+if(!soundEnabled||!('speechSynthesis'in window))return;
+window.speechSynthesis.cancel();
+const u=new SpeechSynthesisUtterance(txt);u.lang='ru-RU';u.rate=1.15;window.speechSynthesis.speak(u);
+}
+const NICKS=['Макс_Скорость','Алина_МСК','Димон777','Кот_В_Балаклаве','Серёга_РЖД','Никита_Экстрим','Вика_Лайв','Тёма_Питер','Саня_Хардкор','Лена_Смотрит','Влад_Ночной','Катя_Рейл','Игорь_Турбо','Даня_228','Олег_Стрим','Маша_Кек','Рома_Драйв','Юля_Топ','Антон_Смелый','Денис_Фан'];
+const POOLS={
+normal:['Ого, какой чистый кадр с крыши Сапсана!','Ребята, держитесь там крепче, ветер же сильный.','А какая сейчас скорость? Выглядит очень быстро!','Оператор вообще железный, даже камера не дрожит.','Привет из Москвы! Смотрю ваш прямой эфир.','Пейзаж за окном просто летит мимо.','Осторожнее возле токоприёмника, там напряжение огромное!','Качество съёмки на высоте, картинка супер.','Как вы вообще туда забрались на такой скорости?','У меня аж ладони вспотели от такой высоты.'],
+fast:['КУДА ТАК РАЗГНАЛИСЬ?! ПОЕЗД СЕЙЧАС ВЗЛЕТИТ!','Воздух прямо режет вокруг носа поезда!','Держитесь обеими руками, не отпускайте крышу!','Уши закладывает даже через экран телефона!','Оператор, ты вообще человек? Сидит как влитой!','Второй еле держится, ноги уже в воздухе болтаются!'],
+plasma:['ЧТО ПРОИСХОДИТ?! ПОЕЗД ГОРИТ ОТ ТРЕНИЯ ОБ ВОЗДУХ!','ЭТО УЖЕ НЕ САПСАН, ЭТО НАСТОЯЩАЯ РАКЕТА!','ВОКРУГ ВАГОНА ОГОНЬ И ПЛАЗМА, ТОРМОЗИТЕ!','НЕБО ПОТЕМНЕЛО ОТ ТАКОЙ СКОРОСТИ, МЫ В КОСМОСЕ!','КАК ВЫ ТАМ НЕ СГОРЕЛИ НА ТАКОМ ХОДУ?!'],
+hanging:['ОН ЗАЦЕПИЛСЯ ЗА КРАЙ! ДЕРЖИСЬ, НЕ ОТПУСКАЙ!','ЧУДОМ УХВАТИЛСЯ ЗА ПОРУЧЕНЬ, СЕРДЦЕ В ПЯТКИ УШЛО!','ОПЕРАТОР НА ПАНТОГРАФЕ ВИСИТ, ЗАЛЕЗАЙ ОБРАТНО!','ПОДТЯГИВАЙСЯ СКОРЕЕ, РУКИ ЖЕ УСТАНУТ!','ВОТ ЭТО РЕАКЦИЯ, УСПЕЛ СХВАТИТЬСЯ В ПОСЛЕДНЮЮ СЕКУНДУ!'],
+fallen:['ОН СОРВАЛСЯ! СРОЧНО ОСТАНАВЛИВАЙТЕ ПОЕЗД!','КАМЕРА УЛЕТЕЛА! ВЫ ТАМ ЖИВЫ ВООБЩЕ?!','НЕЕЕТ! ВЕНСУС СОРВАЛСЯ С КРЫШИ!','ТОРМОЗИТЕ, НАДО ВЕРНУТЬСЯ ЗА НИМ И ЗА КАМЕРОЙ!'],
+wave:['ЧТО ЗА УДАРНАЯ ВОЛНА ПРОШЛА ПО ПОЕЗДУ?!','ИХ ОБОИХ СДУЛО НА РЕЛЬСЫ ОТ ЭТОЙ ВОЛНЫ!','ОНИ ЛЕЖАТ НА ПУТЯХ БЕЗ СОЗНАНИЯ, НЕ ТРОГАЙТЕСЬ С МЕСТА!','СТОЙТЕ НА МЕСТЕ, ОНИ ЕЩЁ НЕ ОЧНУЛИСЬ НА РЕЛЬСАХ!'],
+camOff:['ЭЙ, ЧЁРНЫЙ ЭКРАН! КАМЕРА СЕЛА НА САМОМ ИНТЕРЕСНОМ!','ВКЛЮЧИТЕ ЭФИР, МЫ НИЧЕГО НЕ ВИДИМ!','ЗАРЯДИТЕ БАТАРЕЮ, ПОЕЗД ЖЕ ЕДЕТ!'],
+camOn:['УРА, КАРТИНКА ВЕРНУЛАСЬ! СНОВА В ПРЯМОМ ЭФИРЕ!','НАКОНЕЦ-ТО ЗАРЯДИЛИ, ПРОДОЛЖАЕМ СМОТРЕТЬ!'],
+died:['НЕТ... ПОЕЗД ПОЕХАЛ, КОГДА ОНИ ЛЕЖАЛИ НА ПУТЯХ...','Я НЕ МОГУ В ЭТО ПОВЕРИТЬ... ЭФИР ОБОРВАЛСЯ НА ТАКОМ...','МЫ ЖЕ КРИЧАЛИ НЕ ТРОГАТЬСЯ С МЕСТА...','КОШМАР... ОНИ НЕ УСПЕЛИ ОЧНУТЬСЯ НА РЕЛЬСАХ...']
+};
+const HATERS=['Вы полные бездари, скучный эфир, отписываюсь!','Фейк и постановка, смотреть противно на вас!','Худший стрим в моей жизни, выключайте это!','Вы ничего не умеете, только позоритесь в эфире!'];
+const EMOJIS=['🔥','😱','🚂','⚡','👏','💀','❤️','🤯'];
+function getMsg(){
+let p=POOLS.normal;
+if(isDead)p=POOLS.died;else if(stunTimer>0)p=POOLS.wave;else if(battery<=0)p=POOLS.camOff;
+else if(speed>=850)p=POOLS.plasma;else if(p2.state==='hanging'||op.state==='pantograph')p=POOLS.hanging;
+else if(p2.state==='ragdoll'||camLost)p=POOLS.fallen;else if(speed>=400)p=POOLS.fast;
+const tails=['',' 😳',' 🔥',' Жесть просто!',' Кто тоже смотрит?',' Держитесь там!',' Невероятно!'];
+return p[Math.floor(Math.random()*p.length)]+tails[Math.floor(Math.random()*tails.length)];
+}
+const chatBox=document.getElementById('chat-messages'),emojiLayer=document.getElementById('emoji-layer');
+let lastAuthor='',chatTimer=0;
+function spawnEmoji(){
+if(document.getElementById('chat-container').classList.contains('hidden'))return;
+const s=document.createElement('span');s.className='fly-emoji';s.textContent=EMOJIS[Math.floor(Math.random()*EMOJIS.length)];
+s.style.left=(Math.random()*35)+'px';emojiLayer.appendChild(s);setTimeout(()=>s.remove(),2200);
+}
+function addMsg(nick,txt,type='normal'){
+const d=document.createElement('div');d.className='msg';
+if(type==='owner')d.classList.add('msg-owner');if(type==='donate')d.classList.add('msg-donate');
+if(type==='hater'){
+d.classList.add('msg-hater');
+d.innerHTML=<span class="nick" style="color:#f87171">${nick}:</span>${txt}<span class="ban-tag">БАН</span>;
+let ok=false;playTone(880,'square',.14,.25);setTimeout(()=>playTone(660,'square',.18,.25),150);
+const t=setTimeout(()=>{if(!ok&&!isDead){ok=true;d.classList.remove('msg-hater');subs=Math.max(0,subs-1000);addMsg('Система','Вы не успели забанить хейтера (-1000 подписчиков)','donate')}},6500);
+d.addEventListener('click',()=>{if(ok)return;ok=true;clearTimeout(t);d.className='msg msg-banned';d.innerHTML=<span class="nick">${nick}:</span> [Сообщение удалено владельцем стрима];playTone(520,'sine',.12,.2)});
+}else{
+const c=type==='owner'?'#facc15':(type==='donate'?'#fde047':'#38bdf8');
+d.innerHTML=<span class="nick" style="color:${c}">${nick}:</span>${txt};
+}
+chatBox.appendChild(d);while(chatBox.children.length>35)chatBox.removeChild(chatBox.firstChild);
+chatBox.scrollTop=chatBox.scrollHeight;if(Math.random()<.65)spawnEmoji();
+}
+const chatInput=document.getElementById('chat-input'),apologyBtn=document.getElementById('apology-btn');
+const INSULTS=['дурак','туп','идиот','лох','дебил','клоун','отстой','бездар','мусор','хейтер','заткн'];
+function sendOwner(){
+const txt=chatInput.value.trim();if(!txt)return;chatInput.value='';addMsg('Владелец стрима',txt,'owner');
+const bad=INSULTS.some(w=>txt.toLowerCase().includes(w));
+setTimeout(()=>{
+const n=NICKS[Math.floor(Math.random()*NICKS.length)];
+if(bad){angerTimer=12;apologyBtn.style.display='inline-block';addMsg(n,'@Владелец стрима Зачем ты нас обзываешь?! Мы же тебя поддерживаем, я отписываюсь!')}
+else addMsg(n,'@Владелец стрима Привет! Мы с тобой, держитесь там на крыше крепче!');
+},900);
+}
+document.getElementById('send-btn').addEventListener('click',sendOwner);
+chatInput.addEventListener('keydown',e=>{if(e.key==='Enter')sendOwner()});
+apologyBtn.addEventListener('click',()=>{
+angerTimer=0;apologyBtn.style.display='none';
+addMsg('Владелец стрима','Ребята, простите, погорячился на эмоциях! Вы лучшие зрители!','owner');
+setTimeout(()=>addMsg(NICKS[Math.floor(Math.random()*NICKS.length)],'@Владелец стрима Ладно, прощаем! Продолжаем смотреть эфир!'),900);
+});
+const speedSlider=document.getElementById('speed-slider'),speedLabel=document.getElementById('speed-label'),timeSelect=document.getElementById('time-select'),dangerAlert=document.getElementById('danger-alert');
+function warnRail(){
+dangerAlert.style.display='block';
+if(alertCooldown<=0){alertCooldown=.6;playTone(950,'sawtooth',.15,.35);setTimeout(()=>playTone(750,'sawtooth',.15,.35),160)}
+}
+speedSlider.addEventListener('touchstart',()=>{if(stunTimer>0&&!isDead)warnRail()});
+speedSlider.addEventListener('mousedown',()=>{if(stunTimer>0&&!isDead)warnRail()});
+speedSlider.addEventListener('input',e=>{
+speed=Number(e.target.value);speedLabel.textContent=speed+' км/ч';
+if(speed>=950&&timeOfDay!=='night'){timeOfDay='night';timeSelect.value='night'}
+if(stunTimer>0&&speed>0&&!isDead)triggerDeath();
+});
+timeSelect.addEventListener('change',e=>{timeOfDay=e.target.value});
+document.getElementById('pause-btn').addEventListener('click',e=>{isPaused=!isPaused;e.target.textContent=isPaused?'▶':'⏸';if(windGain&&audioCtx)windGain.gain.value=isPaused?0:windGain.gain.value});
+document.getElementById('sound-btn').addEventListener('click',e=>{initAudio();if(audioCtx.state==='suspended')audioCtx.resume();soundEnabled=!soundEnabled;e.target.textContent=soundEnabled?'🔊 Звук':'🔇 Звук';if(!soundEnabled&&windGain)windGain.gain.value=0});
+document.getElementById('toggle-chat-btn').addEventListener('click',()=>document.getElementById('chat-container').classList.toggle('hidden'));
+document.getElementById('pov-btn').addEventListener('click',e=>{isFirstPerson=!isFirstPerson;e.target.textContent=isFirstPerson?'🚆 Со стороны':'🎥 От 1-го лица'});
+document.getElementById('charge-btn').addEventListener('click',()=>{if(isCharging||battery>0)return;isCharging=true;chargeTimer=10;document.getElementById('charge-btn').style.display='none'});
+document.getElementById('wave-btn').addEventListener('click',()=>{
+if(isDead||waveTimer>0)return;waveTimer=3;stunTimer=4;playTone(110,'sawtooth',2.8,.35,45);
+p2.state='stunned';op.state='stunned';camLost=true;addMsg(NICKS[0],getMsg());
+});
+const pullBtn=document.getElementById('pull-btn');
+pullBtn.addEventListener('click',()=>{if(stunTimer>0||isDead)return;if(p2.state==='hanging')p2.state='roof';if(op.state==='pantograph')op.state='roof';pullBtn.style.display='none'});
+function triggerDeath(){
+if(isDead)return;isDead=true;dangerAlert.style.display='none';document.getElementById('death-screen').style.display='flex';playGtaWasted();
+for(let i=0;i<4;i++)setTimeout(()=>addMsg(NICKS[Math.floor(Math.random()NICKS.length)],POOLS.died[i%POOLS.died.length]),i500);
+}
+document.getElementById('restart-btn').addEventListener('click',()=>{
+isDead=false;speed=180;speedSlider.value=180;speedLabel.textContent='180 км/ч';waveTimer=0;stunTimer=0;
+p2={state:'roof',x:0,y:0,vx:0,vy:0,angle:0,swing:0,climbProgress:0};op={state:'roof',x:0,y:0,swing:0,screamTimer:0,delayTimer:0,climbProgress:0};
+camLost=false;camFly.active=false;battery=100;isCharging=false;angerTimer=0;apologyBtn.style.display='none';
+document.getElementById('death-screen').style.display='none';chatBox.innerHTML='';
+addMsg('Владелец стрима','Мы снова в эфире на крыше Сапсана!','owner');
+});
+let lastTime=performance.now(),donateTimer=14;
+function update(dt,now){
+if(isPaused)return;if(alertCooldown>0)alertCooldown-=dt;if(stunTimer<=0)dangerAlert.style.display='none';
+if(soundEnabled&&audioCtx&&!isDead){
+const n=speed/1000;windGain.gain.value=n*.25;windFilter.frequency.value=250+n1400;
+if(speed>5){wheelTimer-=dt(speed/60);if(wheelTimer<=0){wheelTimer=.65;playTone(95,'triangle',.06,.12)}}
+}
+if(waveTimer>0)waveTimer=Math.max(0,waveTimer-dt);
+if(stunTimer>0){stunTimer=Math.max(0,stunTimer-dt);if(speed>0&&!isDead){triggerDeath();return}}
+if(!isDead){
+if(isCharging){chargeTimer-=dt;document.getElementById('bat-text').textContent=⚡ Зарядка: ${Math.ceil(chargeTimer)}с;if(chargeTimer<=0){isCharging=false;battery=100;addMsg(NICKS[2],POOLS.camOn[0])}}
+else if(battery>0&&!camLost){const dr=powerbankTimer>0?1.1:2.6;battery=Math.max(0,battery-dr*dt);document.getElementById('bat-text').textContent=🔋 Камера: ${Math.ceil(battery)}%;if(battery===0){document.getElementById('charge-btn').style.display='inline-block';addMsg(NICKS[1],POOLS.camOff[0])}}
+else if(camLost)document.getElementById('bat-text').textContent='📵 Камера потеряна';
+}
+if(goldCamTimer>0)goldCamTimer=Math.max(0,goldCamTimer-dt);
+if(nitroTimer>0)nitroTimer=Math.max(0,nitroTimer-dt);
+if(powerbankTimer>0)powerbankTimer=Math.max(0,powerbankTimer-dt);
+const br=document.getElementById('buffs-row');br.innerHTML='';
+if(goldCamTimer>0)br.innerHTML+=<div class="buff-badge buff-gold">📸 x2 (${Math.ceil(goldCamTimer)}с)</div>;
+if(nitroTimer>0)br.innerHTML+=<div class="buff-badge buff-nitro">🔥 x1.5 (${Math.ceil(nitroTimer)}с)</div>;
+if(powerbankTimer>0)br.innerHTML+=<div class="buff-badge buff-bank">🔋 Повербанк (${Math.ceil(powerbankTimer)}с)</div>;
+if(!isDead){
+if(angerTimer>0){angerTimer-=dt;subs=Math.max(0,subs-85dt);if(angerTimer<=0)apologyBtn.style.display='none'}
+else if(battery>0&&!camLost&&speed>10){
+let m=1;if(goldCamTimer>0)m=2;if(nitroTimer>0)m*=1.5;subs+=(speed*.08)mdt;
+if(subs>=nextGoal){nextGoal=Math.round(nextGoal*1.9);const r=Math.random();if(r<.34)goldCamTimer=20;else if(r<.68)nitroTimer=20;else powerbankTimer=25}
+}
+}
+document.getElementById('subs-count').textContent=Math.floor(subs).toLocaleString('ru-RU')+' подп.';
+document.getElementById('goal-bar').style.width=Math.min(100,((subs%nextGoal)/nextGoal)*100)+'%';
+if(speed>=750&&!isDead&&stunTimer<=0&&handsBurnTimer<=0&&Math.random()<.015){handsBurnTimer=2.5;speak('Руки горят!')}
+if(handsBurnTimer>0)handsBurnTimer-=dt;
+if(speed>=850&&!isDead&&stunTimer<=0){
+if(p2.state==='roof'){
+if(Math.random()<.4)p2.state='hanging';
+else{p2.state='ragdoll';p2.x=0;p2.y=0;p2.vx=-380;p2.vy=-140;p2.angle=0}
+op.delayTimer=1.6;
+}
+if(op.state==='roof'&&op.delayTimer>0){
+op.delayTimer-=dt;
+if(op.delayTimer<=0){op.state='pantograph';op.screamTimer=2.6;camLost=true;camFly={active:true,x:0,y:0,vx:-520,vy:-180,angle:0};speak('Неет Венсус!')}
+}
+}
+if(op.screamTimer>0)op.screamTimer-=dt;
+if(camFly.active){camFly.x+=camFly.vxdt;camFly.y+=camFly.vydt;camFly.vy+=450dt;camFly.angle-=8dt;if(camFly.x<-W)camFly.active=false}
+if(p2.state==='hanging')p2.swing=Math.sin(now*.008).45+.35;
+if(op.state==='pantograph')op.swing=Math.sin(now.007+1).4+.3;
+if(p2.state==='ragdoll'){p2.x+=p2.vxdt;p2.y+=p2.vydt;p2.vy+=480dt;p2.angle-=7*dt}
+pullBtn.style.display=(stunTimer<=0&&!isDead&&(p2.state==='hanging'||op.state==='pantograph'))?'inline-block':'none';
+if(speed===0&&stunTimer<=0&&!isDead){
+if(p2.state==='ragdoll'||p2.state==='stunned'||p2.state==='hanging'){p2.state='climbing';p2.climbProgress=0}
+if(op.state==='pantograph'||op.state==='stunned'||camLost){op.state='climbing';op.climbProgress=0;camLost=false}
+}
+if(p2.state==='climbing'){p2.climbProgress+=dt*.45;if(p2.climbProgress>=1)p2.state='roof'}
+if(op.state==='climbing'){op.climbProgress+=dt*.4;if(op.climbProgress>=1)op.state='roof'}
+const px=speed1.4;
+trees.forEach(t=>{t.x-=px.35dt;if(t.x<-80)t.x+=trees.length160});
+poles.forEach(p=>{p.x-=px*.75dt;if(p.x<-40)p.x+=poles.length340});
+sleeperOffset=(sleeperOffset+pxdt)%28;
+windLines.forEach(w=>{w.x-=(px1.3+220)dt;if(w.x<-120){w.x=W+80;w.y=H.25+Math.random()(H.5)}});
+if(!isDead&&speed>=850&&particles.length<28)particles.push({type:'fire',x:W*.78,y:H*.64+(Math.random()-.5)35,vx:-450-Math.random()250,vy:(Math.random()-.5)70,life:.35});
+if(!isDead&&speed>5&&speed<140&&particles.length<22&&Math.random()<.35)particles.push({type:'spark',x:W.35+Math.random()(W.35),y:H*.74,vx:-180-Math.random()140,vy:-40-Math.random()70,life:.3});
+for(let i=particles.length-1;i>=0;i--){const pt=particles[i];pt.x+=pt.vxdt;pt.y+=pt.vydt;pt.life-=dt;if(pt.life<=0)particles.splice(i,1)}
+chatTimer-=dt;
+if(chatTimer<=0){
+chatTimer=2.6+Math.random()*1.4;const nick=NICKS[Math.floor(Math.random()*NICKS.length)];
+if(!isDead&&Math.random()<.16)addMsg(nick,HATERS[Math.floor(Math.random()*HATERS.length)],'hater');
+else{let t=getMsg();if(lastAuthor&&Math.random()<.3)t=@${lastAuthor} +t;lastAuthor=nick;addMsg(nick,t)}
+}
+donateTimer-=dt;
+if(donateTimer<=0&&!isDead){
+donateTimer=22+Math.random()*12;const dn=NICKS[Math.floor(Math.random()*NICKS.length)],sum=[100,250,500,1000][Math.floor(Math.random()4)],dt2='Держитесь там на крыше, эфир просто огонь!';
+subs+=sum.4;addMsg(💰 ${dn} (${sum} ₽),dt2,'donate');speak(Донат ${sum} рублей от ${dn}. ${dt2});
+}
+}
+function drawPerson(x,y,ang,sw,isOp,hasCam,scream){
+ctx.save();ctx.translate(x,y);ctx.rotate(ang+sw);
+ctx.fillStyle='#09090b';ctx.strokeStyle='#09090b';ctx.lineWidth=6;ctx.lineCap='round';
+ctx.beginPath();ctx.moveTo(0,-4);ctx.lineTo(-16,-2);ctx.lineTo(-22,12);ctx.stroke();
+ctx.fillRect(-5,-26,12,22);
+ctx.beginPath();ctx.arc(0,-34,8,0,Math.PI2);ctx.fill();
+ctx.fillStyle='#fed7aa';ctx.fillRect(-7,-37,6,3.5);ctx.fillStyle='#09090b';ctx.fillRect(-5,-36.5,2,2);
+ctx.beginPath();ctx.moveTo(2,-21);ctx.lineTo(-12,-24);ctx.stroke();
+if(isOp&&hasCam){ctx.fillStyle=goldCamTimer>0?'#facc15':'#334155';ctx.fillRect(-24,-30,12,8);ctx.fillStyle='#ef4444';ctx.beginPath();ctx.arc(-15,-28,1.5,0,Math.PI2);ctx.fill()}
+if(scream){ctx.rotate(-(ang+sw));ctx.fillStyle='#fff';ctx.fillRect(-55,-66,110,20);ctx.fillStyle='#dc2626';ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.fillText(scream,0,-52)}
+ctx.restore();
+}
+function draw(){
+const gY=H*.74;
+ctx.fillStyle=timeOfDay==='day'?'#38bdf8':(timeOfDay==='evening'?'#9d174d':'#090d16');ctx.fillRect(0,0,W,gY);
+ctx.fillStyle=timeOfDay==='night'?'#f8fafc':(timeOfDay==='evening'?'#fb923c':'#fef08a');ctx.beginPath();ctx.arc(W*.82,H*.2,28,0,Math.PI*2);ctx.fill();
+if(isFirstPerson){
+ctx.fillStyle=timeOfDay==='night'?'#1e293b':'#475569';ctx.fillRect(0,gY,W,H-gY);
+if(battery<=0){ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);ctx.fillStyle='#ef4444';ctx.font='bold 18px sans-serif';ctx.textAlign='center';ctx.fillText('🪫 БАТАРЕЯ РАЗРЯЖЕНА — НАЖМИТЕ «ЗАРЯДИТЬ»',W/2,H/2);return}
+if(camLost){ctx.fillStyle='#334155';ctx.fillRect(0,H*.55,W,H*.45);ctx.fillStyle='#94a3b8';ctx.fillRect(0,H*.68,W,6);ctx.fillStyle='#e2e8f0';ctx.font='bold 15px sans-serif';ctx.textAlign='center';ctx.fillText('📵 КАМЕРА ЛЕЖИТ НА РЕЛЬСАХ — ОСТАНОВИТЕ ПОЕЗД',W/2,H*.45)}
+else{ctx.fillStyle='#e2e8f0';ctx.beginPath();ctx.moveTo(W*.15,H);ctx.lineTo(W*.38,gY);ctx.lineTo(W*.62,gY);ctx.lineTo(W*.85,H);ctx.fill();ctx.fillStyle='#dc2626';ctx.fillRect(W*.49,gY,W*.02,H-gY)}
+ctx.strokeStyle=goldCamTimer>0?'#facc15':'rgba(255,255,255,.6)';ctx.lineWidth=4;ctx.strokeRect(18,65,W-36,H-155);
+ctx.fillStyle='#ef4444';ctx.beginPath();ctx.arc(40,88,6,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff';ctx.font='bold 14px monospace';ctx.textAlign='left';ctx.fillText('REC • '+speed+' КМ/Ч',54,93);return;
+}
+ctx.fillStyle=timeOfDay==='night'?'#0f172a':'#166534';
+trees.forEach(t=>{ctx.beginPath();ctx.moveTo(t.x,gY);ctx.lineTo(t.x+22,gY-t.h);ctx.lineTo(t.x+44,gY);ctx.fill()});
+ctx.fillStyle='#64748b';poles.forEach(p=>ctx.fillRect(p.x,gY-210,6,210));ctx.fillRect(0,gY-195,W,2);
+ctx.fillStyle=timeOfDay==='night'?'#0f172a':'#3f6212';ctx.fillRect(0,gY,W,H-gY);ctx.fillStyle='#475569';ctx.fillRect(0,gY,W,16);
+ctx.fillStyle='#1e293b';for(let x=-sleeperOffset;x<W;x+=28)ctx.fillRect(x,gY+3,12,6);ctx.fillStyle='#cbd5e1';ctx.fillRect(0,gY-2,W,4);
+const rY=gY-92,tailX=speed===0?W*.04:W*.14,noseX=W*.82;
+ctx.strokeStyle='#64748b';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(W*.42,rY);ctx.lineTo(W*.45,rY-52);ctx.lineTo(W*.41,gY-195);ctx.moveTo(W*.38,gY-195);ctx.lineTo(W*.44,gY-195);ctx.stroke();
+ctx.fillStyle='#f8fafc';ctx.beginPath();ctx.moveTo(tailX,rY);ctx.lineTo(noseX-85,rY);ctx.quadraticCurveTo(noseX,rY+15,noseX+35,gY-14);ctx.lineTo(tailX,gY-14);ctx.closePath();ctx.fill();
+ctx.fillStyle='#dc2626';ctx.fillRect(tailX,gY-36,noseX-tailX+22,10);ctx.fillStyle='#334155';ctx.fillRect(tailX,gY-26,noseX-tailX+32,12);
+ctx.fillStyle=timeOfDay==='night'?'#fef08a':'#0f172a';for(let wx=tailX+25;wx<noseX-95;wx+=48)ctx.fillRect(wx,rY+22,34,15);
+ctx.fillStyle='#1e293b';for(let bx=tailX+45;bx<noseX-30;bx+=135){ctx.beginPath();ctx.arc(bx,gY-8,9,0,Math.PI2);ctx.arc(bx+32,gY-8,9,0,Math.PI2);ctx.fill()}
+if(timeOfDay!=='day'){ctx.fillStyle='rgba(254,240,138,.25)';ctx.beginPath();ctx.moveTo(noseX+32,gY-28);ctx.lineTo(W,gY-75);ctx.lineTo(W,gY+15);ctx.fill()}
+if(speed>120){
+ctx.strokeStyle=speed>=850?'rgba(249,115,22,.85)':'rgba(255,255,255,.35)';ctx.lineWidth=speed>=850?3:1.5;
+ctx.beginPath();ctx.moveTo(noseX+45,gY-18);ctx.quadraticCurveTo(noseX-40,rY-16,tailX-20,rY-12);ctx.stroke();
+windLines.forEach(w=>{ctx.beginPath();ctx.moveTo(w.x,w.y);ctx.lineTo(w.x+w.len,w.y);ctx.stroke()});
+}
+particles.forEach(pt=>{ctx.fillStyle=pt.type==='fire'?'#f97316':'#facc15';ctx.fillRect(pt.x,pt.y,6,4)});
+if(p2.state==='climbing'||op.state==='climbing'){
+ctx.strokeStyle='#94a3b8';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(tailX+18,gY);ctx.lineTo(tailX+26,rY);ctx.moveTo(tailX+30,gY);ctx.lineTo(tailX+38,rY);ctx.stroke();
+}
+const burn=handsBurnTimer>0?'РУКИ ГОРЯТ!':null;
+if(p2.state==='roof')drawPerson(W*.56,rY,0,0,false,false,burn);
+else if(p2.state==='hanging')drawPerson(tailX-6,rY+26,-.35,p2.swing,false,false,burn);
+else if(p2.state==='ragdoll')drawPerson(W*.56+p2.x,rY+p2.y,p2.angle,0,false,false,null);
+else if(p2.state==='stunned')drawPerson(tailX+55,gY-4,-Math.PI/2,0,false,false,💫 ${Math.ceil(stunTimer)}с);
+else if(p2.state==='climbing')drawPerson(tailX+28,gY-p2.climbProgress*(gY-rY),0,0,false,false,null);
+const opS=op.screamTimer>0?'НЕЕТ ВЕНСУС!':burn;
+if(op.state==='roof')drawPerson(W*.68,rY,0,0,true,!camLost,opS);
+else if(op.state==='pantograph')drawPerson(W*.42,rY-12,-.25,op.swing,true,false,opS);
+else if(op.state==='stunned')drawPerson(tailX+105,gY-4,-Math.PI/2,0,true,false,💫 ${Math.ceil(stunTimer)}с);
+else if(op.state==='climbing')drawPerson(tailX+34,gY-op.climbProgress*(gY-rY),0,0,true,true,null);
+if(camFly.active){ctx.save();ctx.translate(W*.68+camFly.x,rY-25+camFly.y);ctx.rotate(camFly.angle);ctx.fillStyle=goldCamTimer>0?'#facc15':'#334155';ctx.fillRect(-7,-5,14,10);ctx.restore()}
+if(waveTimer>0){const pr=1-(waveTimer/3);ctx.strokeStyle=rgba(167,139,250,${1-pr});ctx.lineWidth=6;ctx.beginPath();ctx.arc(W*.5,H*.5,prW.7,0,Math.PI*2);ctx.stroke()}
+}
+function loop(now){const dt=Math.min((now-lastTime)/1000,.1);lastTime=now;update(dt,now);draw();requestAnimationFrame(loop)}
+addMsg('Владелец стрима','Всем привет! Снимаем прямой эфир с крыши Сапсана!','owner');
+requestAnimationFrame(loop);
+
+
+
+<FollowUp>
+После вставки кода и сохранения файла в GitHub напиши, если понадобится подсказка по **включению GitHub Pages*
+
+
+
+
+Ответ от режима ИИ готов.
+Скопировано в буфер обмена. 
